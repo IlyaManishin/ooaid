@@ -80,6 +80,7 @@ public class AccountControllerTest {
         private final Map<UUID, PersonalRecord> records = new LinkedHashMap<>();
         private Profile profile = Profile.empty();
         private boolean pushEnabled = true;
+        private boolean coachEnabled = true;
         @Override public Profile loadProfile() { return profile; }
         @Override public void saveProfile(Profile value) { profile = value; }
         @Override public List<PersonalRecord> records() { return new ArrayList<>(records.values()); }
@@ -88,6 +89,8 @@ public class AccountControllerTest {
         @Override public void deleteRecord(UUID id) { records.remove(id); }
         @Override public boolean pushEnabled() { return pushEnabled; }
         @Override public void setPushEnabled(boolean enabled) { pushEnabled = enabled; }
+        @Override public boolean coachEnabled() { return coachEnabled; }
+        @Override public void setCoachEnabled(boolean enabled) { coachEnabled = enabled; }
         @Override public String selectedCoachId() { return null; }
         @Override public void setSelectedCoachId(String id) {}
         @Override public <T> T inTransaction(Supplier<T> command) { return command.get(); }

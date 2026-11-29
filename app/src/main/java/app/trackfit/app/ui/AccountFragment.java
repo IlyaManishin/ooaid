@@ -261,33 +261,33 @@ public final class AccountFragment extends Fragment {
     }
 
     private void showSettings(boolean pushEnabled) {
-        Context context = requireContext();
         backAndTitle(R.string.profile_settings);
-        LinearLayout coachRow = Ui.row(context);
-        coachRow.setMinimumHeight(dp(52));
-        Ui.pad(coachRow, 14, 12);
-        Ui.tap(coachRow, R.color.ui_card, 16, R.color.ui_border, this::openCoachSelection);
-        Ui.weight(coachRow, Ui.text(context, getString(R.string.tab_coach), 16, R.color.ui_text, false), 8);
-        coachRow.addView(Ui.icon(context, R.drawable.ic_ui_chevron, R.color.ui_muted, 20));
-        Ui.block(content, coachRow, 10);
-
-        LinearLayout pushRow = Ui.row(context);
-        pushRow.setMinimumHeight(dp(52));
-        Ui.pad(pushRow, 14, 4);
-        Ui.paper(pushRow, R.color.ui_card, 16, R.color.ui_border);
-        MaterialSwitch push = new MaterialSwitch(context);
-        push.setText(R.string.profile_push);
-        push.setTextSize(16);
-        push.setTextColor(Ui.color(context, R.color.ui_text));
-        push.setMinHeight(dp(48));
-        push.setChecked(pushEnabled);
-        push.setOnCheckedChangeListener((view, checked) -> account.setPushEnabled(checked, message -> {
+        CoachViewModel.State coachState = coach.state().getValue();
+        boolean coachEnabled = coachState == null || coachState.selected() != null;
+        settingsSwitch(R.string.tab_coach, coachEnabled, (view, checked) -> coach.setCoachEnabled(checked), 10);
+        settingsSwitch(R.string.profile_push, pushEnabled, (view, checked) -> account.setPushEnabled(checked, message -> {
             error(message);
             account.refresh();
             render(account.state().getValue());
-        }));
-        Ui.weight(pushRow, push, 0);
-        Ui.block(content, pushRow, 0);
+        }), 0);
+    }
+
+    private void settingsSwitch(int label, boolean checked,
+                                android.widget.CompoundButton.OnCheckedChangeListener listener, int gap) {
+        Context context = requireContext();
+        LinearLayout row = Ui.row(context);
+        row.setMinimumHeight(dp(52));
+        Ui.pad(row, 14, 4);
+        Ui.paper(row, R.color.ui_card, 16, R.color.ui_border);
+        MaterialSwitch toggle = new MaterialSwitch(context);
+        toggle.setText(label);
+        toggle.setTextSize(16);
+        toggle.setTextColor(Ui.color(context, R.color.ui_text));
+        toggle.setMinHeight(dp(48));
+        toggle.setChecked(checked);
+        toggle.setOnCheckedChangeListener(listener);
+        Ui.weight(row, toggle, 0);
+        Ui.block(content, row, gap);
     }
 
     private void showRecords(List<AccountViewModel.Record> records) {

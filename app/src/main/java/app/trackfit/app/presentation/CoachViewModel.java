@@ -74,6 +74,13 @@ public final class CoachViewModel extends ViewModel {
         coach.select(id);
     }
 
+    public void setCoachEnabled(boolean enabled) {
+        main.removeCallbacks(hideReplay);
+        replayedLine = null;
+        if (!enabled) lastLine = null;
+        coach.setCoachEnabled(enabled);
+    }
+
     public void dismiss() {
         main.removeCallbacks(hideReplay);
         boolean wasReplaying = replayedLine != null;

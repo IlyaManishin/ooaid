@@ -54,6 +54,10 @@ public class MainActivitySmokeTest {
             click(activity, activity.getString(R.string.profile_settings));
             waitFor(activity, activity.getString(R.string.profile_push));
             click(activity, activity.getString(R.string.tab_coach));
+            tabs.setSelectedItemId(R.id.coach_tab);
+            waitFor(activity, activity.getString(R.string.coach_title));
+            click(activity, "Chloe");
+            click(activity, activity.getString(R.string.coach_choose));
             waitFor(activity, activity.getString(R.string.coach_selected, "Chloe"));
 
             tabs.setSelectedItemId(R.id.profile_tab);

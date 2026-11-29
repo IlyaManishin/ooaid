@@ -90,6 +90,11 @@ public final class RoomTrackFitStore implements ProgramRepository, TrainingState
     }
 
     @Override
+    public void delete(ProgramId id) {
+        database.runInTransaction(() -> dao.deleteProgram(id.value().toString()));
+    }
+
+    @Override
     public TrainingState loadTraining() {
         return inTransaction(() -> {
             Rows.TrainingRow row = dao.training();

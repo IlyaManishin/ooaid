@@ -38,6 +38,9 @@ public class RoomTrackFitStoreTest {
             store.save(edited);
             assertEquals(edited, store.load(before.id()).orElseThrow());
             assertFalse(store.load(new ProgramId(UUID.randomUUID())).isPresent());
+            store.delete(before.id());
+            assertTrue(store.programs().isEmpty());
+            assertFalse(store.load(before.id()).isPresent());
         }
     }
 

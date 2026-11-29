@@ -66,6 +66,27 @@ public final class ProgramController {
         });
     }
 
+    public CompletableFuture<Outcome<Void>> delete(ProgramId id) {
+        return training.submit(() -> {
+            record Delete(EngineResult training, Outcome<Void> outcome) {}
+            Delete result = transactions.inTransaction(() -> {
+                EngineResult reconciled = training.reconcileInsideTransaction();
+                var run = reconciled.state().run();
+                if (run != null && run.program().id().equals(id)) {
+                    return new Delete(reconciled, Outcome.failure(DomainError.CommandFailure.PROGRAM_NOT_EDITABLE));
+                }
+                if (repository.load(id).isEmpty()) {
+                    return new Delete(reconciled, Outcome.failure(DomainError.CommandFailure.PROGRAM_NOT_FOUND));
+                }
+                repository.delete(id);
+                return new Delete(reconciled, Outcome.success(null));
+            });
+            training.publish(result.training());
+            if (result.outcome().succeeded()) publishPrograms();
+            return result.outcome();
+        });
+    }
+
     private List<ProgramSummary> publishPrograms() {
         List<ProgramSummary> snapshot = new java.util.ArrayList<>();
         for (Program program : repository.programs()) {

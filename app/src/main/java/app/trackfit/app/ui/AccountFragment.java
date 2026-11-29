@@ -262,17 +262,32 @@ public final class AccountFragment extends Fragment {
 
     private void showSettings(boolean pushEnabled) {
         backAndTitle(R.string.profile_settings);
-        action(content, R.string.tab_coach, this::openCoachSelection);
-        MaterialSwitch push = new MaterialSwitch(requireContext());
-        push.setText(R.string.profile_push);
-        push.setMinHeight(dp(48));
-        push.setChecked(pushEnabled);
-        push.setOnCheckedChangeListener((view, checked) -> account.setPushEnabled(checked, message -> {
+        CoachViewModel.State coachState = coach.state().getValue();
+        boolean coachEnabled = coachState == null || coachState.selected() != null;
+        settingsSwitch(R.string.tab_coach, coachEnabled, (view, checked) -> coach.setCoachEnabled(checked), 10);
+        settingsSwitch(R.string.profile_push, pushEnabled, (view, checked) -> account.setPushEnabled(checked, message -> {
             error(message);
             account.refresh();
             render(account.state().getValue());
-        }));
-        content.addView(push);
+        }), 0);
+    }
+
+    private void settingsSwitch(int label, boolean checked,
+                                android.widget.CompoundButton.OnCheckedChangeListener listener, int gap) {
+        Context context = requireContext();
+        LinearLayout row = Ui.row(context);
+        row.setMinimumHeight(dp(52));
+        Ui.pad(row, 14, 4);
+        Ui.paper(row, R.color.ui_card, 16, R.color.ui_border);
+        MaterialSwitch toggle = new MaterialSwitch(context);
+        toggle.setText(label);
+        toggle.setTextSize(16);
+        toggle.setTextColor(Ui.color(context, R.color.ui_text));
+        toggle.setMinHeight(dp(48));
+        toggle.setChecked(checked);
+        toggle.setOnCheckedChangeListener(listener);
+        Ui.weight(row, toggle, 0);
+        Ui.block(content, row, gap);
     }
 
     private void showRecords(List<AccountViewModel.Record> records) {
@@ -325,19 +340,28 @@ public final class AccountFragment extends Fragment {
     }
 
     private void showRecord(List<AccountViewModel.Record> records) {
+        Context context = requireContext();
         backAndTitle(R.string.record_title);
         addCoachBar();
         UUID id = UUID.fromString(requireArguments().getString(RECORD_ID));
         for (var record : records) {
             if (!record.id().equals(id)) continue;
-            text(content, record.exercise(), true);
-            heading(R.string.record_parameters);
+            TextView title = Ui.text(context, record.exercise(), 22, R.color.ui_text, true);
+            ViewCompat.setAccessibilityHeading(title, true);
+            Ui.block(content, title, 8);
             for (var parameter : record.parameters()) {
-                text(content, getString(R.string.field_value, parameter.name(), parameter.value()), false);
+                Ui.block(content, Ui.text(context,
+                        getString(R.string.field_value, parameter.name(), parameter.value()),
+                        15, R.color.ui_muted, false), 4);
             }
-            text(content, getString(R.string.record_date, record.date().format(DATE)), false);
-            action(content, R.string.record_edit, () -> editRecord(record));
-            action(content, R.string.record_delete, () -> account.deleteRecord(record.id(), this::back, this::error));
+            Ui.block(content, Ui.text(context,
+                    getString(R.string.record_date, record.date().format(DATE)),
+                    15, R.color.ui_muted, false), 16);
+            Ui.block(content, Ui.outlinedButton(context, R.string.record_edit, 0,
+                    R.color.ui_card, R.color.ui_text, R.color.ui_border, () -> editRecord(record)), 8);
+            Ui.block(content, Ui.outlinedButton(context, R.string.record_delete, 0,
+                    R.color.ui_card, R.color.ui_text, R.color.ui_border,
+                    () -> account.deleteRecord(record.id(), this::back, this::error)), 0);
         }
     }
 
@@ -473,7 +497,7 @@ public final class AccountFragment extends Fragment {
     }
 
     private void renderCoach(CoachViewModel.State state) {
-        if (coachBar != null) CoachBar.render(coachBar, state, coach::dismiss, this::openCoachSelection);
+        if (coachBar != null) CoachBar.render(coachBar, state, coach::dismiss, coach::replayLastLine);
         if (coachName != null) {
             coachName.setText(state == null || state.selected() == null ? getString(R.string.ui_profile_no_coach)
                     : getString(R.string.profile_trainer, state.selected().name()));
@@ -507,27 +531,13 @@ public final class AccountFragment extends Fragment {
     }
 
     private void action(LinearLayout parent, int label, Runnable action) {
-        action(parent, getString(label), action);
-    }
-
-    private void action(LinearLayout parent, String label, Runnable action) {
-        MaterialButton button = new MaterialButton(requireContext());
-        button.setText(label);
-        button.setMinHeight(dp(48));
-        button.setOnClickListener(view -> action.run());
-        parent.addView(button);
+        Ui.block(parent, Ui.outlinedButton(requireContext(), label, 0,
+                R.color.ui_card, R.color.ui_text, R.color.ui_border, action), 8);
     }
 
     private EditText field(LinearLayout parent, int label, String value) {
-        TextInputLayout wrapper = new TextInputLayout(requireContext(), null,
-                com.google.android.material.R.attr.textInputOutlinedStyle);
-        wrapper.setHint(label);
-        TextInputEditText input = new TextInputEditText(wrapper.getContext());
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        input.setText(value);
-        wrapper.addView(input);
-        parent.addView(wrapper);
-        return input;
+        return Ui.formField(parent, getString(label), getString(label), value,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, R.color.ui_card, 22);
     }
 
     private static String value(EditText input) { return input.getText() == null ? "" : input.getText().toString(); }

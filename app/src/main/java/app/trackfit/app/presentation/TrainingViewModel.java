@@ -246,6 +246,13 @@ public final class TrainingViewModel extends ViewModel {
         });
     }
 
+    public void deleteProgram(String id, Runnable success, Consumer<String> error) {
+        complete(programs.delete(programId(id)), error, ignored -> {
+            if (draft != null && draft.snapshot().id().equals(programId(id))) discardProgram();
+            success.run();
+        });
+    }
+
     public void discardProgram() {
         draft = null;
         beforeDayEdit = null;

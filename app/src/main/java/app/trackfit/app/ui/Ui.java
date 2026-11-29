@@ -5,9 +5,11 @@ import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
+import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -18,6 +20,7 @@ import androidx.core.view.ViewCompat;
 import app.trackfit.app.R;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputEditText;
 
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -151,6 +154,47 @@ final class Ui {
         }
         button.setOnClickListener(view -> action.run());
         return button;
+    }
+
+    static MaterialButton outlinedButton(Context context, int label, int icon, int fill, int ink, int stroke,
+                                         Runnable action) {
+        MaterialButton button = button(context, label, icon, fill, ink, action);
+        button.setCornerRadius(dp(context, 24));
+        if (stroke != 0) {
+            button.setStrokeColor(ColorStateList.valueOf(color(context, stroke)));
+            button.setStrokeWidth(dp(context, 1));
+        }
+        return button;
+    }
+
+    static EditText formField(LinearLayout parent, CharSequence label, CharSequence hint, String initial,
+                              int inputType, int fill, int radius) {
+        Context context = parent.getContext();
+        EditText field = new TextInputEditText(context);
+        field.setId(View.generateViewId());
+        if (label != null) {
+            TextView caption = text(context, label, 13, R.color.ui_muted, false);
+            caption.setLabelFor(field.getId());
+            block(parent, caption, 4);
+        }
+        field.setInputType(inputType);
+        if (hint != null) {
+            field.setHint(hint);
+            field.setHintTextColor(color(context, R.color.ui_muted));
+        }
+        field.setText(initial);
+        field.setTextSize(15);
+        field.setTextColor(color(context, R.color.ui_text));
+        field.setMinHeight(dp(context, 48));
+        StateListDrawable background = new StateListDrawable();
+        background.addState(new int[]{android.R.attr.state_focused},
+                surface(context, fill, radius, R.color.ui_green_border));
+        background.addState(new int[]{}, surface(context, fill, radius, R.color.ui_border));
+        field.setBackground(background);
+        field.setBackgroundTintList(null);
+        pad(field, 14, 10);
+        block(parent, field, 10);
+        return field;
     }
 
     static void brand(LinearLayout parent, Runnable settings) {

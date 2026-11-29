@@ -23,6 +23,8 @@ public final class CoachViewModel extends ViewModel {
                        boolean selected) {}
     public record State(List<Card> cards, Card selected, String line, boolean resultLine) {}
 
+    private static final long REPLAY_DISPLAY_MS = 10_000L;
+
     private final CoachController coach;
     private final TimeSource time;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -31,7 +33,11 @@ public final class CoachViewModel extends ViewModel {
     private final Observation.Subscription subscription;
     private final Runnable tick;
     private final Runnable expire;
+    private final Runnable hideReplay;
     private CoachController.State source;
+    private String lastCoachId;
+    private String lastLine;
+    private String replayedLine;
     private boolean homeVisible;
     private boolean cleared;
 
@@ -41,6 +47,10 @@ public final class CoachViewModel extends ViewModel {
         this.time = time;
         tick = coach::tick;
         expire = coach::dismiss;
+        hideReplay = () -> {
+            replayedLine = null;
+            if (source != null) update();
+        };
         subscription = coach.state().subscribe(data -> main.post(() -> {
             if (cleared) return;
             source = data;
@@ -56,8 +66,34 @@ public final class CoachViewModel extends ViewModel {
     }
 
     public void reportPresented(UUID id) { coach.reportPresented(id); }
-    public void select(String id) { coach.select(id); }
-    public void dismiss() { coach.dismiss(); }
+
+    public void select(String id) {
+        main.removeCallbacks(hideReplay);
+        replayedLine = null;
+        lastLine = null;
+        coach.select(id);
+    }
+
+    public void dismiss() {
+        main.removeCallbacks(hideReplay);
+        boolean wasReplaying = replayedLine != null;
+        replayedLine = null;
+        coach.dismiss();
+        if (wasReplaying && source != null) update();
+    }
+
+    public void replayLastLine() {
+        State current = state.getValue();
+        if (current == null || current.selected() == null || source == null) return;
+        if (current.line() != null) return;
+        String text = lastLine != null ? lastLine
+                : (current.selected().preview().isEmpty() ? null : current.selected().preview());
+        if (text == null) return;
+        replayedLine = text;
+        main.removeCallbacks(hideReplay);
+        main.postDelayed(hideReplay, REPLAY_DISPLAY_MS);
+        update();
+    }
 
     private void update() {
         List<Card> cards = new ArrayList<>();
@@ -67,10 +103,24 @@ public final class CoachViewModel extends ViewModel {
             cards.add(card);
             if (card.selected()) selected = card;
         }
-        String line = source.line() == null || !source.line().expiresAt().isAfter(time.now())
+        String coachId = selected == null ? null : selected.id();
+        if (coachId == null || !coachId.equals(lastCoachId)) {
+            lastCoachId = coachId;
+            lastLine = null;
+            replayedLine = null;
+            main.removeCallbacks(hideReplay);
+        }
+        String activeLine = source.line() == null || !source.line().expiresAt().isAfter(time.now())
                 ? null : source.line().text();
-        state.setValue(new State(cards, selected, line, line != null
-                && source.line().priority() == app.trackfit.domain.coach.CoachRule.Priority.RESULT));
+        if (activeLine != null) {
+            lastLine = activeLine;
+            replayedLine = null;
+            main.removeCallbacks(hideReplay);
+        }
+        String visibleLine = activeLine != null ? activeLine : replayedLine;
+        boolean resultLine = activeLine != null
+                && source.line().priority() == app.trackfit.domain.coach.CoachRule.Priority.RESULT;
+        state.setValue(new State(cards, selected, visibleLine, resultLine));
         schedule();
     }
 

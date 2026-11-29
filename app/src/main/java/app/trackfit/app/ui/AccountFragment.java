@@ -497,7 +497,7 @@ public final class AccountFragment extends Fragment {
     }
 
     private void renderCoach(CoachViewModel.State state) {
-        if (coachBar != null) CoachBar.render(coachBar, state, coach::dismiss, this::openCoachSelection);
+        if (coachBar != null) CoachBar.render(coachBar, state, coach::dismiss, coach::replayLastLine);
         if (coachName != null) {
             coachName.setText(state == null || state.selected() == null ? getString(R.string.ui_profile_no_coach)
                     : getString(R.string.profile_trainer, state.selected().name()));

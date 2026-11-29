@@ -200,8 +200,7 @@ public final class TrainingFragment extends Fragment {
     }
 
     private void renderCoach(CoachViewModel.State state) {
-        if (coachBar != null) CoachBar.render(coachBar, state, coach::dismiss,
-                () -> ((MainActivity) requireActivity()).showCoachSelection());
+        if (coachBar != null) CoachBar.render(coachBar, state, coach::dismiss, coach::replayLastLine);
     }
 
     private void setFooter(int label, Runnable action) {

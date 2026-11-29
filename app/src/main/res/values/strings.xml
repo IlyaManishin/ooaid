@@ -25,6 +25,7 @@
     <string name="program_add_rest">Добавить день отдыха</string>
     <string name="program_stop">Остановить</string>
     <string name="program_start">Начать программу</string>
+    <string name="program_delete_confirm">Удалить программу «%1$s»?</string>
     <string name="program_no_active">Активная программа отсутствует</string>
     <string name="program_choose_hint">Выберите программу из списка, чтобы начать её с чистого листа или добавьте новую.</string>
     <string name="cycle_calendar">Календарь цикла «%1$s»</string>

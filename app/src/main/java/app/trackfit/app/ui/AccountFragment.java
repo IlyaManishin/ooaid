@@ -39,6 +39,7 @@ import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -313,11 +314,13 @@ public final class AccountFragment extends Fragment {
     }
 
     private void chooseBirthday(TextView date) {
-        LocalDate selected = birthday == null ? account.today() : birthday;
+        LocalDate today = account.today();
+        LocalDate selected = birthday == null || birthday.isAfter(today) ? today : birthday;
         DatePickerDialog picker = new DatePickerDialog(requireContext(), (view, year, month, day) -> {
             birthday = LocalDate.of(year, month + 1, day);
             date.setText(dateLabel());
         }, selected.getYear(), selected.getMonthValue() - 1, selected.getDayOfMonth());
+        picker.getDatePicker().setMaxDate(today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli());
         picker.show();
     }
 

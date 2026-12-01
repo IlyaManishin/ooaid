@@ -4,6 +4,8 @@ import java.time.LocalDate;
 import java.time.Period;
 
 public record Profile(String name, Sex sex, LocalDate birthday, String avatar) {
+    public static final int MAX_NAME_LENGTH = 20;
+
     public enum Sex { UNSPECIFIED, MALE, FEMALE }
 
     public static Profile empty() {

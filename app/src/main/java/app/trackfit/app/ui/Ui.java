@@ -133,6 +133,14 @@ final class Ui {
         return button;
     }
 
+    static ImageButton compactIconButton(Context context, int resource, int label, int hue, int fill, Runnable action) {
+        ImageButton button = iconButton(context, resource, label, hue, fill, action);
+        button.setBackground(new android.graphics.drawable.InsetDrawable(button.getBackground(), dp(context, 6)));
+        button.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        pad(button, 14, 14);
+        return button;
+    }
+
     static MaterialButton button(Context context, int label, int icon, int fill, int ink, Runnable action) {
         MaterialButton button = new MaterialButton(context);
         ColorStateList tint = new ColorStateList(new int[][] {{-android.R.attr.state_enabled}, {}},
@@ -160,11 +168,26 @@ final class Ui {
                                          Runnable action) {
         MaterialButton button = button(context, label, icon, fill, ink, action);
         button.setCornerRadius(dp(context, 24));
-        if (stroke != 0) {
-            button.setStrokeColor(ColorStateList.valueOf(color(context, stroke)));
-            button.setStrokeWidth(dp(context, 1));
-        }
+        if (stroke != 0) stroke(button, stroke);
         return button;
+    }
+
+    static void stroke(MaterialButton button, int color) {
+        Context context = button.getContext();
+        button.setStrokeColor(ColorStateList.valueOf(color(context, color)));
+        button.setStrokeWidth(dp(context, 1));
+    }
+
+    static void limitLength(EditText field, int max, Runnable onLimit) {
+        field.setFilters(new android.text.InputFilter[]{(source, start, end, dest, first, last) -> {
+            if (start == end) return null;
+            int current = Character.codePointCount(dest, 0, dest.length());
+            int replaced = Character.codePointCount(dest, first, last);
+            int available = Math.max(max, current) - (current - replaced);
+            if (Character.codePointCount(source, start, end) <= available) return null;
+            field.post(onLimit);
+            return source.subSequence(start, Character.offsetByCodePoints(source, start, available));
+        }});
     }
 
     static EditText formField(LinearLayout parent, CharSequence label, CharSequence hint, String initial,
@@ -204,8 +227,10 @@ final class Ui {
         logo.setRotation(-12);
         inline(header, logo, 9);
         weight(header, text(context, context.getText(R.string.app_name), 26, R.color.ui_text, true), 8);
-        header.addView(iconButton(context, R.drawable.ic_ui_settings, R.string.profile_settings,
-                R.color.ui_text, R.color.ui_card, settings));
+        if (settings != null) {
+            header.addView(iconButton(context, R.drawable.ic_ui_settings, R.string.profile_settings,
+                    R.color.ui_text, R.color.ui_card, settings));
+        }
         block(parent, header, 12);
     }
 

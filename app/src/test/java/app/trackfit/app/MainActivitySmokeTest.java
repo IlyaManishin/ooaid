@@ -62,8 +62,16 @@ public class MainActivitySmokeTest {
 
             tabs.setSelectedItemId(R.id.profile_tab);
             waitFor(activity, activity.getString(R.string.profile_push));
+            tabs.setSelectedItemId(R.id.profile_tab);
+            waitFor(activity, activity.getString(R.string.profile_edit));
+            tabs.setSelectedItemId(R.id.profile_tab);
+            waitFor(activity, activity.getString(R.string.profile_edit));
             tabs.setSelectedItemId(R.id.progress_tab);
             waitFor(activity, activity.getString(R.string.tab_progress));
+            tabs.setSelectedItemId(R.id.home_tab);
+            waitFor(activity, activity.getString(R.string.program_no_active));
+            click(activity, activity.getString(R.string.profile_settings));
+            waitFor(activity, activity.getString(R.string.profile_push));
             tabs.setSelectedItemId(R.id.home_tab);
             waitFor(activity, activity.getString(R.string.program_no_active));
         }

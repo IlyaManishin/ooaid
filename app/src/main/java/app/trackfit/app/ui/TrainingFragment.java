@@ -63,6 +63,7 @@ public final class TrainingFragment extends Fragment {
     private final Handler timer = new Handler(Looper.getMainLooper());
     private final Runnable tick = this::tickCountdown;
     private TrainingViewModel model;
+    private ProgramIcons programIcons;
     private CoachViewModel coach;
     private LinearLayout coachBar;
     private CalendarAnchor calendarAnchor;
@@ -86,6 +87,7 @@ public final class TrainingFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedState) {
         binding = FragmentTrainingBinding.bind(view);
         page = requireArguments().getString(PAGE);
+        programIcons = new ProgramIcons(requireContext());
         model = new ViewModelProvider(requireActivity()).get(TrainingViewModel.class);
         if ("home".equals(page)) {
             coach = new ViewModelProvider(requireActivity()).get(CoachViewModel.class);
@@ -156,21 +158,18 @@ public final class TrainingFragment extends Fragment {
     private void showHome() {
         HomeState home = model.home();
         LinearLayout panel = binding.trainingContent;
-        if (coach != null) {
-            coachBar = Ui.row(requireContext());
-            Ui.block(panel, coachBar, 14);
-            renderCoach(coach.state().getValue());
-        }
-        if (home.mode() == TrainingViewModel.Mode.NO_PROGRAM) {
+        boolean noProgram = home.mode() == TrainingViewModel.Mode.NO_PROGRAM;
+        Ui.brand(panel, noProgram ? () -> navigateFrom(R.id.home_screen, R.id.home_settings_screen) : null);
+        if (noProgram) {
             LinearLayout empty = Ui.column(requireContext());
             Ui.paper(empty, R.color.ui_card, 18, R.color.ui_border);
             Ui.pad(empty, 16, 16);
-            empty.addView(Ui.badge(requireContext(), R.drawable.ic_ui_strength,
-                    R.color.ui_green, R.color.ui_mint, 44));
             heading(empty, getString(R.string.program_no_active));
             line(empty, getString(R.string.program_choose_hint));
-            Ui.block(panel, empty, 0);
+            Ui.block(panel, empty, 12);
+            addHomeCoachBar(panel);
         } else {
+            addHomeCoachBar(panel);
             LinearLayout header = Ui.row(requireContext());
             TextView title = Ui.text(requireContext(), home.program(), 24, R.color.ui_text, true);
             ViewCompat.setAccessibilityHeading(title, true);
@@ -195,19 +194,29 @@ public final class TrainingFragment extends Fragment {
             renderToday(today, home);
             Ui.block(panel, cycle, 0);
         }
-        setFooter(R.string.programs_title, () -> navigateFrom(R.id.home_screen, R.id.programs_screen));
+        setProgramsFooter(noProgram);
         showReport();
+    }
+
+    private void addHomeCoachBar(LinearLayout panel) {
+        if (coach == null) return;
+        coachBar = Ui.row(requireContext());
+        Ui.block(panel, coachBar, 14);
+        renderCoach(coach.state().getValue());
     }
 
     private void renderCoach(CoachViewModel.State state) {
         if (coachBar != null) CoachBar.render(coachBar, state, coach::dismiss, coach::replayLastLine);
     }
 
-    private void setFooter(int label, Runnable action) {
+    private void setProgramsFooter(boolean noProgram) {
         LinearLayout footer = binding.screenFooter;
         footer.setVisibility(View.VISIBLE);
-        Ui.block(footer, Ui.button(requireContext(), label, R.drawable.ic_ui_add, R.color.ui_neutral,
-                R.color.ui_green, action), 0);
+        var button = Ui.button(requireContext(), R.string.programs_title, R.drawable.ic_ui_add, R.color.ui_neutral,
+                noProgram ? R.color.ui_gray_action : R.color.ui_green,
+                () -> navigateFrom(R.id.home_screen, R.id.programs_screen));
+        if (noProgram) Ui.stroke(button, R.color.ui_gray_stroke);
+        Ui.block(footer, button, 0);
     }
 
     private void addCalendar(LinearLayout parent, List<TrainingViewModel.CalendarCard> days, String program) {
@@ -329,28 +338,30 @@ public final class TrainingFragment extends Fragment {
     private void showPrograms() {
         Context context = requireContext();
         LinearLayout panel = binding.trainingContent;
-        Ui.brand(panel, () -> navigateFrom(R.id.programs_screen, R.id.program_settings_screen));
         ScreenHeader.addTo(panel, getString(R.string.programs_title), this::back);
         Ui.block(panel, Ui.text(context, getString(R.string.programs_description),
                 14, R.color.ui_muted, false), 12);
         var catalog = model.catalog();
-        int[] fills = {R.color.ui_mint, R.color.ui_lilac, R.color.ui_blue, R.color.ui_pink};
-        int[] inks = {R.color.ui_green, R.color.ui_violet, R.color.ui_ocean, R.color.ui_rose};
+        var icons = programIcons.styles(catalog);
         for (int index = 0; index < catalog.size(); index++) {
             var program = catalog.get(index);
-            int accent = index % fills.length;
+            var icon = icons.get(index);
             LinearLayout surface = Ui.row(context);
             Ui.pad(surface, 8, 8);
             Ui.paper(surface, R.color.ui_card, 16, R.color.ui_border);
 
             LinearLayout entry = Ui.row(context);
-            entry.addView(Ui.badge(context, R.drawable.ic_ui_strength, inks[accent], fills[accent], 46));
+            entry.addView(Ui.badge(context, icon.icon(), icon.ink(), icon.fill(), 46));
             LinearLayout copy = Ui.column(context);
             Ui.pad(copy, 8, 2);
-            copy.addView(Ui.text(context, program.name(), 17, R.color.ui_text, true));
-            int subtitle = !program.editEnabled() ? R.string.ui_program_current
-                    : program.startEnabled() ? R.string.ui_program_saved : R.string.ui_program_blocked;
-            copy.addView(Ui.text(context, getString(subtitle), 13, R.color.ui_muted, false));
+            TextView title = Ui.text(context, program.name(), 17, R.color.ui_text, true);
+            title.setMaxLines(2);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            copy.addView(title);
+            if (!program.startEnabled()) {
+                int subtitle = program.editEnabled() ? R.string.ui_program_blocked : R.string.ui_program_current;
+                copy.addView(Ui.text(context, getString(subtitle), 13, R.color.ui_muted, false));
+            }
             Ui.weight(entry, copy, 0);
             if (program.startEnabled()) {
                 entry.addView(Ui.icon(context, R.drawable.ic_ui_chevron, R.color.ui_muted, 18));
@@ -359,12 +370,12 @@ public final class TrainingFragment extends Fragment {
             }
             Ui.weight(surface, entry, 4);
             if (program.editEnabled()) {
-                surface.addView(Ui.iconButton(context, R.drawable.ic_ui_edit, R.string.edit,
+                surface.addView(Ui.compactIconButton(context, R.drawable.ic_ui_edit, R.string.edit,
                         R.color.ui_muted, R.color.ui_neutral, () -> model.editProgram(program.id(),
                                 () -> navigateFrom(R.id.programs_screen, R.id.program_editor_screen), this::error)));
                 View spacer = new View(context);
                 surface.addView(spacer, new LinearLayout.LayoutParams(dp(4), 1));
-                surface.addView(Ui.iconButton(context, R.drawable.ic_ui_delete, R.string.delete,
+                surface.addView(Ui.compactIconButton(context, R.drawable.ic_ui_delete, R.string.delete,
                         R.color.ui_rose, R.color.ui_pink, () -> confirmDeleteProgram(program)));
             }
             Ui.block(panel, surface, 8);
@@ -410,7 +421,7 @@ public final class TrainingFragment extends Fragment {
                 .setMessage(getString(R.string.program_delete_confirm, program.name()))
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.delete, (dialog, ignored) ->
-                        model.deleteProgram(program.id(), () -> {}, this::error))
+                        model.deleteProgram(program.id(), () -> programIcons.remove(program.id()), this::error))
                 .show();
     }
 
@@ -425,6 +436,10 @@ public final class TrainingFragment extends Fragment {
         ScreenHeader.addTo(panel, getString(R.string.programs_title), this::discardAndBack);
         nameField = Ui.formField(panel, getString(R.string.program_name), getString(R.string.program_name),
                 draft.name(), InputType.TYPE_CLASS_TEXT, R.color.ui_card, 22);
+        nameField.setSingleLine(true);
+        EditText programName = nameField;
+        Ui.limitLength(programName, TrainingViewModel.MAX_PROGRAM_NAME_LENGTH, () ->
+                programName.setError(getString(R.string.program_name_too_long, TrainingViewModel.MAX_PROGRAM_NAME_LENGTH)));
         TextView daysHeading = Ui.text(context, getString(R.string.program_days), 20, R.color.ui_text, true);
         ViewCompat.setAccessibilityHeading(daysHeading, true);
         Ui.block(panel, daysHeading, 10);

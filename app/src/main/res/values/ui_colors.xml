@@ -15,4 +15,19 @@
     <color name="ui_rose">#9D3E67</color>
     <color name="ui_blue">#E6F1FC</color>
     <color name="ui_ocean">#2E649A</color>
+    <color name="ui_gray_action">#424955</color>
+    <color name="ui_gray_stroke">#CDD3DC</color>
+    <color name="ui_save_black">#1C1D21</color>
+    <color name="ui_danger_fill">#FFF0F0</color>
+    <color name="ui_danger_text">#A72836</color>
+    <color name="ui_sand">#F8F0E2</color>
+    <color name="ui_amber">#80551E</color>
+    <color name="ui_aqua">#E2F3F4</color>
+    <color name="ui_teal">#21636A</color>
+    <color name="ui_peach">#F9ECE5</color>
+    <color name="ui_terracotta">#8C4B35</color>
+    <color name="ui_switch_track_off">#C9CFD8</color>
+    <color name="ui_switch_track_on">#A6D3BE</color>
+    <color name="ui_switch_thumb_off">#687383</color>
+    <color name="ui_switch_thumb_on">#357A61</color>
 </resources>

@@ -144,6 +144,47 @@ public class TrainingViewModelTest {
         assertTrue(model.catalog().isEmpty());
     }
 
+    @Test
+    public void catalogUsesOnlyMostCommonExerciseTypesAndKeepsSignatureThroughRenames() {
+        model.newProgram();
+        model.renameProgram("Mixed");
+        int day = model.addWork();
+        model.updateDay(day, "Day", "30", null);
+        for (String type : List.of("CARDIO", "BALANCE", "CARDIO", "BALANCE", "STRETCH")) {
+            assertTrue(model.saveExercise(type, day, -1, Map.of("NAME", type, "DURATION_SECONDS", "5")));
+        }
+        model.saveDay();
+        List<String> errors = new ArrayList<>();
+        model.renameProgram("A".repeat(41));
+        model.saveProgram(() -> org.junit.Assert.fail("Long title accepted"), errors::add);
+        flush();
+        assertEquals(1, errors.size());
+
+        model.renameProgram("A".repeat(40));
+        model.saveProgram(() -> {}, TrainingViewModelTest::fail);
+        flush();
+        var original = model.catalog().get(0);
+        assertEquals(List.of("CARDIO", "BALANCE"), original.leadingTypes());
+
+        model.editProgram(original.id(), () -> {}, TrainingViewModelTest::fail);
+        flush();
+        model.renameProgram("Renamed");
+        model.saveProgram(() -> {}, TrainingViewModelTest::fail);
+        flush();
+        assertEquals(original.exerciseSignature(), model.catalog().get(0).exerciseSignature());
+
+        model.editProgram(original.id(), () -> {}, TrainingViewModelTest::fail);
+        flush();
+        model.editDay();
+        model.removeExercise(day, 0);
+        model.saveDay();
+        model.saveProgram(() -> {}, TrainingViewModelTest::fail);
+        flush();
+        var updated = model.catalog().get(0);
+        assertEquals(List.of("BALANCE"), updated.leadingTypes());
+        assertNotEquals(original.exerciseSignature(), updated.exerciseSignature());
+    }
+
     private static void flush() { Shadows.shadowOf(Looper.getMainLooper()).idle(); }
     private static void fail(String message) { org.junit.Assert.fail(message); }
 

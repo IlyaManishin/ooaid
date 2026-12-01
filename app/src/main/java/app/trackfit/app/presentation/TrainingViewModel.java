@@ -49,7 +49,10 @@ import javax.inject.Inject;
 public final class TrainingViewModel extends ViewModel {
     public enum Mode { NO_PROGRAM, REST, WAITING, READY, RUNNING, CLOSED }
 
-    public record ProgramCard(String id, String name, boolean editEnabled, boolean startEnabled) {}
+    public static final int MAX_PROGRAM_NAME_LENGTH = ProgramValidator.MAX_NAME_LENGTH;
+
+    public record ProgramCard(String id, String name, boolean editEnabled, boolean startEnabled,
+                              List<String> leadingTypes, String exerciseSignature) {}
     public enum CalendarStatus {
         TODAY(R.string.cycle_today), LOCKED(R.string.cycle_locked), REST(R.string.day_rest),
         PENDING(R.string.status_pending), RUNNING(R.string.status_running), COMPLETED(R.string.status_completed),
@@ -125,7 +128,8 @@ public final class TrainingViewModel extends ViewModel {
         List<ProgramCard> result = new ArrayList<>();
         for (var summary : catalog) {
             boolean active = state.run() != null && state.run().program().id().equals(summary.id());
-            result.add(new ProgramCard(summary.id().value().toString(), summary.name(), !active, state.run() == null));
+            result.add(new ProgramCard(summary.id().value().toString(), summary.name(), !active, state.run() == null,
+                    summary.leadingTypes().stream().map(Enum::name).collect(java.util.stream.Collectors.toList()), summary.exerciseSignature()));
         }
         return result;
     }
@@ -515,6 +519,9 @@ public final class TrainingViewModel extends ViewModel {
     private String errorMessage(DomainError error) {
         if (error instanceof DomainError.ValidationFailed failure) {
             var issue = failure.issues().get(0);
+            if (issue.code() == ProgramValidator.Code.PROGRAM_NAME_TOO_LONG) {
+                return text(R.string.program_name_too_long, MAX_PROGRAM_NAME_LENGTH);
+            }
             int message = switch (issue.code()) {
                 case PROGRAM_NAME -> R.string.error_program_name;
                 case EMPTY_CYCLE, NO_WORK_DAY -> R.string.error_empty_cycle;

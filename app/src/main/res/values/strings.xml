@@ -27,7 +27,7 @@
     <string name="program_start">Начать программу</string>
     <string name="program_delete_confirm">Удалить программу «%1$s»?</string>
     <string name="program_no_active">Активная программа отсутствует</string>
-    <string name="program_choose_hint">Выберите программу из списка, чтобы начать её с чистого листа или добавьте новую.</string>
+    <string name="program_choose_hint">У вас пока нет активной программы. Выберите существующую или создайте новую.</string>
     <string name="cycle_calendar">Календарь цикла «%1$s»</string>
     <string name="cycle_today">Сегодня</string>
     <string name="cycle_locked">Недоступно</string>
@@ -130,9 +130,6 @@
     <string name="profile_unspecified">Не указан</string>
     <string name="profile_male">Мужской</string>
     <string name="profile_female">Женский</string>
-    <string name="profile_birthdate">Дата рождения: %1$s</string>
-    <string name="profile_choose_birthdate">Выбрать дату рождения</string>
-    <string name="profile_clear_birthdate">Очистить дату рождения</string>
     <string name="profile_future_birthday">Дата рождения не может быть в будущем.</string>
     <string name="profile_avatar">Фото профиля</string>
     <string name="profile_choose_photo">Выбрать фото</string>
@@ -155,7 +152,6 @@
     <string name="record_need_parameter">Заполните название и величину каждого параметра.</string>
     <string name="record_missing">Рекорд уже удалён.</string>
     <string name="ui_program_current">Активная программа</string>
-    <string name="ui_program_saved">Сохранённая программа</string>
     <string name="ui_program_blocked">Остановите текущую программу, чтобы начать другую</string>
     <string name="ui_calendar_tile">%1$s, %2$s. %3$s</string>
     <string name="ui_separator">" · "</string>
@@ -168,4 +164,12 @@
     <string name="ui_profile_settings_hint">Параметры приложения</string>
     <string name="ui_profile_no_coach">Тренер не выбран</string>
     <string name="ui_records_empty">Добавьте свой первый рекорд, чтобы отслеживать результаты.</string>
+    <string name="profile_name_too_long">Имя должно содержать не более %1$d символов.</string>
+    <string name="program_name_too_long">Название программы должно содержать не более %1$d символов.</string>
+    <string name="profile_avatar_hint">Нажмите на фотографию —\nвыбор изображения</string>
+    <string name="profile_birthdate_label">Дата рождения</string>
+    <string name="profile_date_unspecified">Не указана</string>
+    <string name="profile_clear_date">Очистить дату</string>
+    <string name="record_need_at_least_one_parameter">Добавьте хотя бы один параметр.</string>
+    <string name="record_delete_confirm">Удалить рекорд «%1$s»?</string>
 </resources>

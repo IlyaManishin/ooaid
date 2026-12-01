@@ -243,6 +243,7 @@ public final class AccountFragment extends Fragment {
 
         EditText name = field(content, R.string.profile_name, profile.name());
         name.setSingleLine(true);
+        name.setMinHeight(dp(48));
         Ui.limitLength(name, AccountViewModel.MAX_PROFILE_NAME_LENGTH,
                 () -> name.setError(getString(R.string.profile_name_too_long, AccountViewModel.MAX_PROFILE_NAME_LENGTH)));
 
@@ -292,6 +293,7 @@ public final class AccountFragment extends Fragment {
         clearParams.setMarginEnd(dp(2));
         dateField.addView(clear, clearParams);
         Ui.tap(dateField, R.color.ui_card, 22, R.color.ui_border, () -> chooseBirthday(date));
+        dateField.setClipToOutline(true);
         Ui.block(content, dateField, 0);
 
         footer.setVisibility(View.VISIBLE);

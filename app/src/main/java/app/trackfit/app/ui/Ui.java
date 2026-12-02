@@ -223,6 +223,7 @@ final class Ui {
     static void brand(LinearLayout parent, Runnable settings) {
         Context context = parent.getContext();
         LinearLayout header = row(context);
+        header.setMinimumHeight(dp(context, 48));
         ImageView logo = icon(context, R.drawable.ic_ui_strength, R.color.ui_green, 28);
         logo.setRotation(-12);
         inline(header, logo, 9);
@@ -232,6 +233,53 @@ final class Ui {
                     R.color.ui_text, R.color.ui_card, settings));
         }
         block(parent, header, 12);
+    }
+
+    static android.widget.FrameLayout notchedContainer(LinearLayout parent, int labelRes, int radiusDp, View child, int gap) {
+        Context context = parent.getContext();
+        TextView label = text(context, context.getText(labelRes), 12, R.color.ui_muted, false);
+        int padX = dp(context, 6);
+        int startMargin = dp(context, 14);
+        int topOffset = dp(context, 8);
+        GradientDrawable fill = surface(context, R.color.ui_card, radiusDp, 0);
+        GradientDrawable stroke = new GradientDrawable();
+        stroke.setColor(0);
+        stroke.setCornerRadius(dp(context, radiusDp));
+        stroke.setStroke(dp(context, 1), color(context, R.color.ui_border));
+
+        android.widget.FrameLayout container = new android.widget.FrameLayout(context) {
+            @Override
+            protected void dispatchDraw(android.graphics.Canvas canvas) {
+                int w = getWidth();
+                int h = getHeight();
+                fill.setBounds(0, topOffset, w, h);
+                fill.draw(canvas);
+                canvas.save();
+                canvas.clipOutRect(label.getLeft() - padX, 0, label.getRight() + padX, label.getBottom());
+                stroke.setBounds(0, topOffset, w, h);
+                stroke.draw(canvas);
+                canvas.restore();
+                super.dispatchDraw(canvas);
+            }
+        };
+        container.setWillNotDraw(false);
+        var childParams = new android.widget.FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+        childParams.topMargin = topOffset;
+        container.addView(child, childParams);
+        var labelParams = new android.widget.FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT);
+        labelParams.gravity = Gravity.TOP | Gravity.START;
+        labelParams.setMarginStart(startMargin);
+        container.addView(label, labelParams);
+        block(parent, container, gap);
+        return container;
+    }
+
+    static AlertDialog confirmExitDialog(Context context, Runnable saveAndExit, Runnable exit) {
+        return new MaterialAlertDialogBuilder(context)
+                .setMessage(R.string.unsaved_changes_message)
+                .setPositiveButton(R.string.unsaved_save_and_exit, (dialog, which) -> saveAndExit.run())
+                .setNegativeButton(R.string.unsaved_exit, (dialog, which) -> exit.run())
+                .show();
     }
 
     static AlertDialog formDialog(View body) {

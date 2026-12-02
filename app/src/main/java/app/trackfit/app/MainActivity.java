@@ -77,6 +77,10 @@ public final class MainActivity extends AppCompatActivity {
             if (!(navController.getGraph().findNode(item.getItemId()) instanceof NavGraph tab)) return;
             var destination = navController.getCurrentDestination();
             if (destination == null || destination.getId() == tab.getStartDestinationId()) return;
+            var current = host.getChildFragmentManager().getPrimaryNavigationFragment();
+            if (current instanceof app.trackfit.app.ui.UnsavedChangesGuard guard && guard.handleUnsavedReselect()) {
+                return;
+            }
             if (destination.getId() == R.id.program_editor_screen || destination.getId() == R.id.day_editor_screen) {
                 new ViewModelProvider(this).get(TrainingViewModel.class).discardProgram();
             }

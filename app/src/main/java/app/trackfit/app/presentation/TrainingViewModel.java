@@ -86,6 +86,7 @@ public final class TrainingViewModel extends ViewModel {
     private List<ProgramController.ProgramSummary> catalog = new ArrayList<>();
     private ProgramDraft draft;
     private ProgramDraft beforeDayEdit;
+    private Program initialProgram;
     private boolean cleared;
     private boolean loaded;
     private int revision;
@@ -232,12 +233,14 @@ public final class TrainingViewModel extends ViewModel {
     public void newProgram() {
         draft = programs.createDraft();
         beforeDayEdit = null;
+        initialProgram = null;
     }
 
     public void editProgram(String id, Runnable ready, Consumer<String> error) {
         complete(programs.load(programId(id)), error, program -> {
             draft = new ProgramDraft(program);
             beforeDayEdit = null;
+            initialProgram = program;
             ready.run();
         });
     }
@@ -260,6 +263,16 @@ public final class TrainingViewModel extends ViewModel {
     public void discardProgram() {
         draft = null;
         beforeDayEdit = null;
+        initialProgram = null;
+    }
+
+    public boolean hasUnsavedProgramChanges() {
+        if (draft == null) return false;
+        Program current = draft.snapshot();
+        if (initialProgram == null) {
+            return !current.name().trim().isEmpty() || !current.days().isEmpty();
+        }
+        return !current.equals(initialProgram);
     }
 
     public DraftState draft() {
@@ -270,7 +283,7 @@ public final class TrainingViewModel extends ViewModel {
         return new DraftState(snapshot.name(), days);
     }
 
-    public void renameProgram(String name) { draft = draft.rename(name); }
+    public void renameProgram(String name) { if (draft != null) draft = draft.rename(name); }
     public void addRest() { draft = draft.addRest(new DayId(UUID.randomUUID())); }
     public void removeDay(int index) { draft = draft.removeDay(index); }
     public void moveDay(int from, int to) { draft = draft.moveDay(from, to); }

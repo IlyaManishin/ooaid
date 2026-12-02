@@ -98,12 +98,5 @@
             android:label="@string/record_title">
             <argument android:name="page" android:defaultValue="records" app:argType="string" />
         </fragment>
-        <fragment
-            android:id="@+id/record_screen"
-            android:name="app.trackfit.app.ui.AccountFragment"
-            android:label="@string/record_title">
-            <argument android:name="page" android:defaultValue="record" app:argType="string" />
-            <argument android:name="recordId" app:argType="string" />
-        </fragment>
     </navigation>
 </navigation>

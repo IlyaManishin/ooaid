@@ -26,8 +26,12 @@
     <color name="ui_teal">#21636A</color>
     <color name="ui_peach">#F9ECE5</color>
     <color name="ui_terracotta">#8C4B35</color>
-    <color name="ui_switch_track_off">#C9CFD8</color>
-    <color name="ui_switch_track_on">#A6D3BE</color>
-    <color name="ui_switch_thumb_off">#687383</color>
-    <color name="ui_switch_thumb_on">#357A61</color>
+    <color name="ui_switch_track_off">#E5E8EE</color>
+    <color name="ui_switch_track_on">#CBE4D7</color>
+    <color name="ui_switch_thumb_off">#9BA4B2</color>
+    <color name="ui_switch_thumb_on">#578E78</color>
+    <color name="ui_gender_male_soft">#7FAFD9</color>
+    <color name="ui_gender_female_soft">#D988AD</color>
+    <color name="ui_warning_fill">#FDE8EC</color>
+    <color name="ui_warning_border">#E54861</color>
 </resources>

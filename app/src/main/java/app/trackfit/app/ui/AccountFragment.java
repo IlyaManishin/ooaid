@@ -45,9 +45,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-public final class AccountFragment extends Fragment {
-    private static final String RECORD_ID = "recordId";
-    private static final String OPEN_PHOTO = "openPhoto";
+public final class AccountFragment extends Fragment implements UnsavedChangesGuard {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private final ActivityResultLauncher<PickVisualMediaRequest> photoPicker = registerForActivityResult(
             new ActivityResultContracts.PickVisualMedia(), this::onPhotoPicked);
@@ -57,23 +55,37 @@ public final class AccountFragment extends Fragment {
     private LinearLayout footer;
     private LinearLayout coachBar;
     private TextView coachName;
-    private TextView photoStatus;
     private ImageView editorAvatar;
+    private View deletePhotoButton;
     private MaterialSwitch coachToggle;
     private MaterialSwitch pushToggle;
     private boolean syncingSettings;
     private Uri photo;
+    private boolean removePhoto;
     private LocalDate birthday;
+    private String draftName = "";
+    private int draftSex;
+    private boolean profileDraftInitialized;
+    private AccountViewModel.ProfileCard initialProfile;
+    private EditText profileNameField;
     private String page;
     private boolean editing;
     private boolean recordDialogOpen;
-    private boolean openPhotoOnEditor;
 
     private void onPhotoPicked(Uri uri) {
         if (uri == null) return;
-        photo = uri;
-        if (photoStatus != null) photoStatus.setText(R.string.profile_photo_selected);
-        displayPickedPhoto(uri);
+        account.validateAndLoadPhotoForCrop(uri,
+                bitmap -> AvatarCropDialog.show(requireContext(), bitmap, cropped -> {
+                    photo = cropped;
+                    removePhoto = false;
+                    displayPickedPhoto(cropped);
+                    updateDeletePhotoVisibility();
+                }, () -> error(getString(R.string.profile_photo_error))),
+                () -> new MaterialAlertDialogBuilder(requireContext())
+                        .setMessage(R.string.profile_photo_too_small)
+                        .setPositiveButton(R.string.done, null)
+                        .show(),
+                () -> error(getString(R.string.profile_photo_error)));
     }
 
     public AccountFragment() {
@@ -85,10 +97,13 @@ public final class AccountFragment extends Fragment {
         FragmentTrainingBinding binding = FragmentTrainingBinding.bind(view);
         content = binding.trainingContent;
         footer = binding.screenFooter;
-        openPhotoOnEditor = saved == null && requireArguments().getBoolean(OPEN_PHOTO);
         page = requireArguments().getString("page");
         account = new ViewModelProvider(requireActivity()).get(AccountViewModel.class);
         coach = new ViewModelProvider(requireActivity()).get(CoachViewModel.class);
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
+                new androidx.activity.OnBackPressedCallback("profile_editor".equals(page)) {
+                    @Override public void handleOnBackPressed() { requestProfileExit(); }
+                });
         coach.state().observe(getViewLifecycleOwner(), this::renderCoach);
         account.state().observe(getViewLifecycleOwner(), this::render);
     }
@@ -100,13 +115,22 @@ public final class AccountFragment extends Fragment {
     }
 
     @Override
+    public void onPause() {
+        if ("profile_editor".equals(page) && profileNameField != null) {
+            draftName = value(profileNameField);
+        }
+        super.onPause();
+    }
+
+    @Override
     public void onDestroyView() {
         content = null;
         footer = null;
         coachBar = null;
         coachName = null;
-        photoStatus = null;
         editorAvatar = null;
+        deletePhotoButton = null;
+        profileNameField = null;
         coachToggle = null;
         pushToggle = null;
         editing = false;
@@ -128,7 +152,6 @@ public final class AccountFragment extends Fragment {
             case "profile_editor" -> editProfile(state.profile());
             case "settings" -> showSettings(state.pushEnabled());
             case "records" -> showRecords(state.records());
-            case "record" -> showRecord(state.records());
             default -> throw new IllegalStateException("Unknown account screen");
         }
         renderCoach(coach.state().getValue());
@@ -146,14 +169,10 @@ public final class AccountFragment extends Fragment {
         Ui.paper(identity, R.color.ui_card, 18, R.color.ui_border);
 
         ImageView avatar = avatar(profile);
-        avatar.setContentDescription(getString(R.string.profile_choose_photo));
+        avatar.setContentDescription(getString(R.string.profile_edit));
         var avatarParams = new LinearLayout.LayoutParams(dp(94), dp(104));
         avatarParams.setMarginEnd(dp(10));
-        Ui.tap(avatar, R.color.ui_neutral, 14, 0, () -> {
-            Bundle args = new Bundle();
-            args.putBoolean(OPEN_PHOTO, true);
-            if (isResumed()) NavHostFragment.findNavController(this).navigate(R.id.profile_editor_screen, args);
-        });
+        Ui.tap(avatar, R.color.ui_neutral, 14, 0, openEditor);
         identity.addView(avatar, avatarParams);
 
         LinearLayout details = Ui.column(context);
@@ -211,64 +230,126 @@ public final class AccountFragment extends Fragment {
         LinearLayout shortcut = Ui.column(context);
         Ui.pad(shortcut, 12, 12);
         Ui.tap(shortcut, fill, 16, R.color.ui_border, action);
-        shortcut.setMinimumHeight(dp(112));
-        shortcut.addView(Ui.icon(context, icon, ink, 24));
-        TextView caption = Ui.text(context, getString(title), 15, R.color.ui_text, true);
-        Ui.pad(caption, 0, 4);
         LinearLayout row = Ui.row(context);
-        Ui.weight(row, caption, 0);
+        Ui.inline(row, Ui.icon(context, icon, ink, 22), 8);
+        TextView caption = Ui.text(context, getString(title), 15, R.color.ui_text, true);
+        Ui.weight(row, caption, 4);
         row.addView(Ui.icon(context, R.drawable.ic_ui_chevron, R.color.ui_muted, 16));
-        Ui.block(shortcut, row, 0);
+        Ui.block(shortcut, row, 6);
         shortcut.addView(Ui.text(context, getString(hint), 12, R.color.ui_muted, false));
         return shortcut;
     }
 
     private void editProfile(AccountViewModel.ProfileCard profile) {
         editing = true;
+        initialProfile = profile;
+        if (!profileDraftInitialized) {
+            draftName = profile.name();
+            draftSex = profile.sex();
+            birthday = profile.birthday();
+            removePhoto = false;
+            photo = null;
+            profileDraftInitialized = true;
+        }
         backAndTitle(R.string.profile_edit_title);
         Context context = requireContext();
 
+        FrameLayout avatarSlot = new FrameLayout(context);
+        avatarSlot.setMinimumHeight(dp(176));
+        LinearLayout avatarBox = Ui.column(context);
+        avatarBox.setGravity(Gravity.CENTER_HORIZONTAL);
         editorAvatar = avatar(profile);
+        if (removePhoto) resetAvatarPlaceholder();
         Ui.tap(editorAvatar, R.color.ui_neutral, 22, 0, this::choosePhoto);
         editorAvatar.setContentDescription(getString(R.string.profile_choose_photo));
         var avatarParams = new LinearLayout.LayoutParams(dp(120), dp(120));
-        avatarParams.gravity = Gravity.CENTER_HORIZONTAL;
-        avatarParams.topMargin = dp(12);
-        avatarParams.bottomMargin = dp(12);
-        content.addView(editorAvatar, avatarParams);
-        photoStatus = Ui.text(context, getString(photo == null ? R.string.profile_avatar_hint
-                : R.string.profile_photo_selected), 13, R.color.ui_muted, false);
-        photoStatus.setGravity(Gravity.CENTER);
-        Ui.block(content, photoStatus, 22);
+        avatarParams.bottomMargin = dp(6);
+        avatarBox.addView(editorAvatar, avatarParams);
         if (photo != null) displayPickedPhoto(photo);
 
-        EditText name = field(content, R.string.profile_name, profile.name());
+        LinearLayout deleteRow = Ui.row(context);
+        deleteRow.setGravity(Gravity.CENTER);
+        deleteRow.setMinimumHeight(dp(40));
+        Ui.pad(deleteRow, 12, 6);
+        Ui.inline(deleteRow, Ui.icon(context, R.drawable.ic_ui_delete, R.color.ui_danger_text, 18), 6);
+        deleteRow.addView(Ui.text(context, getString(R.string.profile_delete_photo), 14, R.color.ui_danger_text, false));
+        Ui.tap(deleteRow, R.color.ui_background, 14, 0, this::confirmDeletePhoto);
+        deletePhotoButton = deleteRow;
+        avatarBox.addView(deleteRow, new LinearLayout.LayoutParams(-2, -2));
+        updateDeletePhotoVisibility();
+
+        var slotParams = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        avatarSlot.addView(avatarBox, slotParams);
+        Ui.block(content, avatarSlot, 16);
+
+        var nameWrapper = new TextInputLayout(context, null, com.google.android.material.R.attr.textInputOutlinedStyle);
+        nameWrapper.setHint(getString(R.string.profile_name));
+        float r = dp(22);
+        nameWrapper.setBoxCornerRadii(r, r, r, r);
+        nameWrapper.setBoxBackgroundColor(Ui.color(context, R.color.ui_card));
+        nameWrapper.setBoxStrokeColorStateList(new ColorStateList(
+                new int[][]{{android.R.attr.state_focused}, {}},
+                new int[]{Ui.color(context, R.color.ui_green_border), Ui.color(context, R.color.ui_border)}));
+        nameWrapper.setHintTextColor(ColorStateList.valueOf(Ui.color(context, R.color.ui_muted)));
+        TextInputEditText name = new TextInputEditText(nameWrapper.getContext());
+        name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        name.setText(draftName);
+        name.setTextSize(15);
+        name.setTextColor(Ui.color(context, R.color.ui_text));
         name.setSingleLine(true);
         name.setMinHeight(dp(48));
-        Ui.limitLength(name, AccountViewModel.MAX_PROFILE_NAME_LENGTH,
-                () -> name.setError(getString(R.string.profile_name_too_long, AccountViewModel.MAX_PROFILE_NAME_LENGTH)));
+        nameWrapper.addView(name);
+        profileNameField = name;
 
-        Spinner sex = new Spinner(context, Spinner.MODE_DROPDOWN);
-        sex.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, sexOptions()));
-        sex.setSelection(profile.sex());
-        sex.setId(View.generateViewId());
-        sex.setBackground(null);
-        sex.setMinimumHeight(dp(48));
-        sex.setPaddingRelative(dp(8), 0, dp(36), 0);
-        FrameLayout sexField = new FrameLayout(context);
-        Ui.paper(sexField, R.color.ui_card, 22, R.color.ui_border);
-        sexField.addView(sex, new FrameLayout.LayoutParams(-1, -2));
-        ImageView expand = Ui.icon(context, R.drawable.ic_ui_expand, R.color.ui_muted, 18);
-        var expandParams = new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.END | Gravity.CENTER_VERTICAL);
-        expandParams.setMarginEnd(dp(14));
-        sexField.addView(expand, expandParams);
-        profileCaption(R.string.profile_sex, sex);
-        Ui.block(content, sexField, 16);
+        FrameLayout nameContainer = new FrameLayout(context);
+        nameContainer.addView(nameWrapper, new FrameLayout.LayoutParams(-1, -2));
+        TextView alertBadge = new TextView(context);
+        alertBadge.setText("!");
+        alertBadge.setTextSize(14);
+        alertBadge.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        alertBadge.setTextColor(0xFFFFFFFF);
+        alertBadge.setGravity(Gravity.CENTER);
+        var badgeBg = new android.graphics.drawable.GradientDrawable();
+        badgeBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        badgeBg.setColor(Ui.color(context, R.color.ui_warning_border));
+        alertBadge.setBackground(badgeBg);
+        alertBadge.setVisibility(View.GONE);
+        var badgeParams = new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.END | Gravity.CENTER_VERTICAL);
+        badgeParams.setMarginEnd(dp(14));
+        badgeParams.topMargin = dp(3);
+        nameContainer.addView(alertBadge, badgeParams);
+        Ui.block(content, nameContainer, 0);
 
-        birthday = profile.birthday();
+        LinearLayout warningBubble = createNameWarningBubble(context);
+        warningBubble.setVisibility(View.GONE);
+        Ui.block(content, warningBubble, 12);
+
+        final boolean[] warningShown = {false};
+        Ui.limitLength(name, AccountViewModel.MAX_PROFILE_NAME_LENGTH, () -> {
+            if (!warningShown[0]) {
+                warningShown[0] = true;
+                alertBadge.setVisibility(View.VISIBLE);
+                warningBubble.setVisibility(View.VISIBLE);
+            }
+        });
+        name.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+                draftName = s.toString();
+                if (warningShown[0] && Character.codePointCount(s, 0, s.length()) < AccountViewModel.MAX_PROFILE_NAME_LENGTH) {
+                    warningShown[0] = false;
+                    alertBadge.setVisibility(View.GONE);
+                    warningBubble.setVisibility(View.GONE);
+                }
+            }
+        });
+
+        LinearLayout sexRow = buildGenderToggle(context);
+        Ui.notchedContainer(content, R.string.profile_sex, 22, sexRow, 16);
+
         LinearLayout dateField = Ui.column(context);
-        dateField.setId(View.generateViewId());
-        profileCaption(R.string.profile_birthdate_label, dateField);
         LinearLayout dateRow = Ui.row(context);
         dateRow.setMinimumHeight(dp(48));
         Ui.pad(dateRow, 14, 6);
@@ -293,24 +374,186 @@ public final class AccountFragment extends Fragment {
         clearParams.gravity = Gravity.END;
         clearParams.setMarginEnd(dp(2));
         dateField.addView(clear, clearParams);
-        Ui.tap(dateField, R.color.ui_card, 22, R.color.ui_border, () -> chooseBirthday(date));
+        Ui.tap(dateField, R.color.ui_card, 22, 0, () -> chooseBirthday(date));
         dateField.setClipToOutline(true);
-        Ui.block(content, dateField, 0);
+        Ui.notchedContainer(content, R.string.profile_birthdate_label, 22, dateField, 0);
 
         footer.setVisibility(View.VISIBLE);
-        Ui.block(footer, Ui.outlinedButton(context, R.string.save, 0, R.color.ui_save_black,
-                R.color.ui_card, 0, () -> account.saveProfile(value(name), sex.getSelectedItemPosition(),
-                        birthday, photo, this::back, this::error)), 0);
-        if (openPhotoOnEditor) {
-            openPhotoOnEditor = false;
-            choosePhoto();
-        }
+        Ui.block(footer, Ui.outlinedButton(context, R.string.save, 0, R.color.ui_text,
+                R.color.ui_card, 0, () -> saveProfileAnd(this::back)), 0);
     }
 
-    private void profileCaption(int label, View field) {
-        TextView caption = Ui.text(requireContext(), getString(label), 13, R.color.ui_muted, false);
-        caption.setLabelFor(field.getId());
-        Ui.block(content, caption, 4);
+    private void saveProfileAnd(Runnable onSaved) {
+        String nameValue = profileNameField != null ? value(profileNameField) : draftName;
+        account.saveProfile(nameValue, draftSex, birthday, photo, removePhoto, () -> {
+            resetProfileDraft();
+            onSaved.run();
+        }, this::error);
+    }
+
+    private void resetProfileDraft() {
+        profileDraftInitialized = false;
+        photo = null;
+        removePhoto = false;
+        initialProfile = null;
+    }
+
+    private boolean hasUnsavedProfileChanges() {
+        if (!"profile_editor".equals(page) || initialProfile == null) return false;
+        String currentName = profileNameField != null ? value(profileNameField) : draftName;
+        return !java.util.Objects.equals(currentName, initialProfile.name())
+                || draftSex != initialProfile.sex()
+                || !java.util.Objects.equals(birthday, initialProfile.birthday())
+                || photo != null
+                || removePhoto;
+    }
+
+    private void requestProfileExit() {
+        if (!hasUnsavedProfileChanges()) {
+            resetProfileDraft();
+            back();
+            return;
+        }
+        Ui.confirmExitDialog(requireContext(), () -> saveProfileAnd(this::back), () -> {
+            resetProfileDraft();
+            back();
+        });
+    }
+
+    @Override
+    public boolean handleUnsavedReselect() {
+        if (!"profile_editor".equals(page) || !hasUnsavedProfileChanges()) return false;
+        Runnable popProfile = () -> {
+            if (isResumed()) NavHostFragment.findNavController(this).popBackStack(R.id.profile_screen, false);
+        };
+        Ui.confirmExitDialog(requireContext(), () -> saveProfileAnd(popProfile), () -> {
+            resetProfileDraft();
+            popProfile.run();
+        });
+        return true;
+    }
+
+    private void updateDeletePhotoVisibility() {
+        if (deletePhotoButton == null) return;
+        boolean hasPhoto = photo != null || (initialProfile != null && initialProfile.avatar() != null && !removePhoto);
+        deletePhotoButton.setVisibility(hasPhoto ? View.VISIBLE : View.GONE);
+    }
+
+    private void confirmDeletePhoto() {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setMessage(R.string.profile_delete_photo_confirm)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.delete, (dialog, which) -> {
+                    photo = null;
+                    removePhoto = true;
+                    resetAvatarPlaceholder();
+                    updateDeletePhotoVisibility();
+                })
+                .show();
+    }
+
+    private void resetAvatarPlaceholder() {
+        if (editorAvatar == null) return;
+        editorAvatar.setImageResource(R.drawable.ic_ui_person);
+        editorAvatar.setImageTintList(ColorStateList.valueOf(Ui.color(requireContext(), R.color.ui_muted)));
+        editorAvatar.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        Ui.pad(editorAvatar, 20, 20);
+    }
+
+    private LinearLayout buildGenderToggle(Context context) {
+        LinearLayout row = Ui.row(context);
+        row.setClipToOutline(true);
+        Ui.paper(row, R.color.ui_card, 22, 0);
+
+        FrameLayout maleSegment = new FrameLayout(context);
+        maleSegment.setMinimumHeight(dp(48));
+        maleSegment.setContentDescription(getString(R.string.profile_male));
+        ImageView maleIcon = Ui.icon(context, R.drawable.ic_gender_male, R.color.ui_gender_male_soft, 22);
+        maleSegment.addView(maleIcon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+
+        View divider = new View(context);
+        divider.setBackgroundColor(Ui.color(context, R.color.ui_border));
+
+        FrameLayout femaleSegment = new FrameLayout(context);
+        femaleSegment.setMinimumHeight(dp(48));
+        femaleSegment.setContentDescription(getString(R.string.profile_female));
+        ImageView femaleIcon = Ui.icon(context, R.drawable.ic_gender_female, R.color.ui_gender_female_soft, 22);
+        femaleSegment.addView(femaleIcon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+
+        Runnable refresh = () -> {
+            boolean maleSelected = draftSex == 1;
+            boolean femaleSelected = draftSex == 2;
+            maleSegment.setBackgroundColor(maleSelected ? Ui.color(context, R.color.ui_blue) : 0);
+            maleIcon.setImageTintList(ColorStateList.valueOf(Ui.color(context,
+                    maleSelected ? R.color.ui_ocean : R.color.ui_gender_male_soft)));
+            femaleSegment.setBackgroundColor(femaleSelected ? Ui.color(context, R.color.ui_pink) : 0);
+            femaleIcon.setImageTintList(ColorStateList.valueOf(Ui.color(context,
+                    femaleSelected ? R.color.ui_rose : R.color.ui_gender_female_soft)));
+        };
+        maleSegment.setOnClickListener(v -> {
+            draftSex = 1;
+            refresh.run();
+        });
+        femaleSegment.setOnClickListener(v -> {
+            draftSex = 2;
+            refresh.run();
+        });
+        refresh.run();
+
+        row.addView(maleSegment, new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(divider, new LinearLayout.LayoutParams(dp(1), -1));
+        row.addView(femaleSegment, new LinearLayout.LayoutParams(0, -2, 1));
+        return row;
+    }
+
+    private LinearLayout createNameWarningBubble(Context context) {
+        int pointerHeight = dp(8);
+        int pointerHalf = dp(7);
+        int pointerCenterOffset = dp(14 + 12);
+        int corner = dp(16);
+        int fillColor = Ui.color(context, R.color.ui_warning_fill);
+        int strokeColor = Ui.color(context, R.color.ui_warning_border);
+        android.graphics.Paint fillPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        fillPaint.setColor(fillColor);
+        fillPaint.setStyle(android.graphics.Paint.Style.FILL);
+        android.graphics.Paint strokePaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        strokePaint.setColor(strokeColor);
+        strokePaint.setStyle(android.graphics.Paint.Style.STROKE);
+        strokePaint.setStrokeWidth(dp(1));
+        android.graphics.Path path = new android.graphics.Path();
+
+        LinearLayout bubble = new LinearLayout(context) {
+            @Override
+            protected void onDraw(android.graphics.Canvas canvas) {
+                float w = getWidth();
+                float h = getHeight();
+                float top = pointerHeight;
+                float strokeHalf = strokePaint.getStrokeWidth() / 2f;
+                float cx = w - pointerCenterOffset;
+                path.reset();
+                path.moveTo(corner, top);
+                path.lineTo(cx - pointerHalf, top);
+                path.lineTo(cx, strokeHalf);
+                path.lineTo(cx + pointerHalf, top);
+                path.lineTo(w - corner, top);
+                path.quadTo(w - strokeHalf, top, w - strokeHalf, top + corner);
+                path.lineTo(w - strokeHalf, h - corner);
+                path.quadTo(w - strokeHalf, h - strokeHalf, w - corner, h - strokeHalf);
+                path.lineTo(corner, h - strokeHalf);
+                path.quadTo(strokeHalf, h - strokeHalf, strokeHalf, h - corner);
+                path.lineTo(strokeHalf, top + corner);
+                path.quadTo(strokeHalf, top, corner, top);
+                path.close();
+                canvas.drawPath(path, fillPaint);
+                canvas.drawPath(path, strokePaint);
+            }
+        };
+        bubble.setOrientation(LinearLayout.VERTICAL);
+        bubble.setWillNotDraw(false);
+        bubble.setPaddingRelative(dp(16), pointerHeight + dp(10), dp(16), dp(10));
+        bubble.addView(Ui.text(context, getString(R.string.profile_name_too_long,
+                AccountViewModel.MAX_PROFILE_NAME_LENGTH), 14, R.color.ui_text, false));
+        return bubble;
     }
 
     private void chooseBirthday(TextView date) {
@@ -414,11 +657,7 @@ public final class AccountFragment extends Fragment {
         for (var record : records) {
             LinearLayout card = Ui.row(context);
             Ui.pad(card, 14, 12);
-            Ui.tap(card, R.color.ui_card, 16, R.color.ui_border, () -> {
-                Bundle arguments = new Bundle();
-                arguments.putString(RECORD_ID, record.id().toString());
-                if (isResumed()) NavHostFragment.findNavController(this).navigate(R.id.record_screen, arguments);
-            });
+            Ui.tap(card, R.color.ui_card, 16, R.color.ui_border, () -> editRecord(record));
             LinearLayout copy = Ui.column(context);
             Ui.block(copy, Ui.text(context, record.exercise(), 17, R.color.ui_text, true), 3);
             List<String> parameters = new ArrayList<>();
@@ -438,40 +677,15 @@ public final class AccountFragment extends Fragment {
             date.addView(dateLabel);
             Ui.block(copy, date, 0);
             Ui.weight(card, copy, 8);
-            card.addView(Ui.icon(context, R.drawable.ic_ui_chevron, R.color.ui_muted, 22));
+            card.addView(Ui.iconButton(context, R.drawable.ic_ui_delete, R.string.delete,
+                    R.color.ui_rose, R.color.ui_pink, () -> confirmRecordDeletion(record)));
             Ui.block(content, card, 8);
         }
         footer.setVisibility(View.VISIBLE);
         MaterialButton add = Ui.button(context, R.string.record_add, R.drawable.ic_ui_add, R.color.ui_mint,
                 R.color.ui_green, () -> editRecord(null));
-        Ui.stroke(add, R.color.ui_green);
+        Ui.stroke(add, R.color.ui_green_border);
         Ui.block(footer, add, 0);
-    }
-
-    private void showRecord(List<AccountViewModel.Record> records) {
-        Context context = requireContext();
-        backAndTitle(R.string.record_title);
-        addCoachBar();
-        UUID id = UUID.fromString(requireArguments().getString(RECORD_ID));
-        for (var record : records) {
-            if (!record.id().equals(id)) continue;
-            TextView title = Ui.text(context, record.exercise(), 22, R.color.ui_text, true);
-            ViewCompat.setAccessibilityHeading(title, true);
-            Ui.block(content, title, 8);
-            for (var parameter : record.parameters()) {
-                Ui.block(content, Ui.text(context,
-                        getString(R.string.field_value, parameter.name(), parameter.value()),
-                        15, R.color.ui_muted, false), 4);
-            }
-            Ui.block(content, Ui.text(context,
-                    getString(R.string.record_date, record.date().format(DATE)),
-                    15, R.color.ui_muted, false), 16);
-            Ui.block(content, Ui.outlinedButton(context, R.string.record_edit, 0,
-                    R.color.ui_card, R.color.ui_text, R.color.ui_gray_stroke, () -> editRecord(record)), 8);
-            Ui.block(content, Ui.outlinedButton(context, R.string.record_delete, 0,
-                    R.color.ui_danger_fill, R.color.ui_danger_text, R.color.ui_border,
-                    () -> confirmRecordDeletion(record)), 0);
-        }
     }
 
     private void confirmRecordDeletion(AccountViewModel.Record record) {
@@ -479,7 +693,7 @@ public final class AccountFragment extends Fragment {
                 .setMessage(getString(R.string.record_delete_confirm, record.exercise()))
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.delete, (dialog, button) ->
-                        account.deleteRecord(record.id(), this::back, this::error))
+                        account.deleteRecord(record.id(), () -> {}, this::error))
                 .show();
     }
 
@@ -508,16 +722,15 @@ public final class AccountFragment extends Fragment {
         if (record != null) {
             for (var param : record.parameters()) addParameter(rows, parameters, param.name(), param.value());
         }
-        TextView parametersError = Ui.text(context, getString(R.string.record_need_at_least_one_parameter),
-                14, R.color.ui_danger_text, false);
-        parametersError.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        parametersError.setVisibility(View.GONE);
+        TextView formError = Ui.text(context, "", 14, R.color.ui_danger_text, false);
+        formError.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        formError.setVisibility(View.GONE);
         Ui.block(form, Ui.button(context, R.string.record_add_parameter, R.drawable.ic_ui_add,
                 R.color.ui_card, R.color.ui_green, () -> {
                     addParameter(rows, parameters, "", "");
-                    parametersError.setVisibility(View.GONE);
+                    formError.setVisibility(View.GONE);
                 }), 0);
-        Ui.block(form, parametersError, 0);
+        Ui.block(form, formError, 0);
         divider(form);
 
         LinearLayout actions = Ui.row(context);
@@ -525,8 +738,10 @@ public final class AccountFragment extends Fragment {
                 R.color.ui_text, modal::dismiss), 8);
         MaterialButton save = Ui.button(context, R.string.save, 0, R.color.ui_mint, R.color.ui_green, () -> {});
         save.setOnClickListener(view -> {
+            formError.setVisibility(View.GONE);
             if (parameters.isEmpty()) {
-                parametersError.setVisibility(View.VISIBLE);
+                formError.setText(R.string.record_need_at_least_one_parameter);
+                formError.setVisibility(View.VISIBLE);
                 return;
             }
             var values = new ArrayList<AccountViewModel.Parameter>();
@@ -536,7 +751,8 @@ public final class AccountFragment extends Fragment {
             save.setEnabled(false);
             account.saveRecord(record == null ? null : record.id(), value(exercise), values, modal::dismiss, message -> {
                 save.setEnabled(true);
-                error(message);
+                formError.setText(message);
+                formError.setVisibility(View.VISIBLE);
             });
         });
         Ui.weight(actions, save, 0);
@@ -643,12 +859,8 @@ public final class AccountFragment extends Fragment {
     }
 
     private void backAndTitle(int title) {
-        ScreenHeader.addTo(content, getString(title), this::back);
-    }
-
-    private EditText field(LinearLayout parent, int label, String value) {
-        return Ui.formField(parent, getString(label), getString(label), value,
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, R.color.ui_card, 22);
+        ScreenHeader.addTo(content, getString(title),
+                "profile_editor".equals(page) ? this::requestProfileExit : this::back);
     }
 
     private static String value(EditText input) { return input.getText() == null ? "" : input.getText().toString(); }

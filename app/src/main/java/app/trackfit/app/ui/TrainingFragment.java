@@ -57,7 +57,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 
-public final class TrainingFragment extends Fragment {
+public final class TrainingFragment extends Fragment implements UnsavedChangesGuard {
     private static final String PAGE = "page";
     private static final String DAY_INDEX = "dayIndex";
     private final Handler timer = new Handler(Looper.getMainLooper());
@@ -121,6 +121,7 @@ public final class TrainingFragment extends Fragment {
 
     @Override
     public void onPause() {
+        if ("program_editor".equals(page) && nameField != null) saveName();
         if (coach != null) coach.homeVisible(false);
         timer.removeCallbacks(tick);
         detachReport();
@@ -175,7 +176,7 @@ public final class TrainingFragment extends Fragment {
             ViewCompat.setAccessibilityHeading(title, true);
             Ui.weight(header, title, 12);
             header.addView(Ui.button(requireContext(), R.string.program_stop, 0, R.color.ui_mint,
-                    R.color.ui_green, () -> model.stopProgram(this::error)));
+                    R.color.ui_green, () -> confirmStopProgram(home.program())));
             Ui.block(panel, header, 12);
 
             LinearLayout cycle = Ui.column(requireContext());
@@ -829,8 +830,49 @@ public final class TrainingFragment extends Fragment {
         timer.postDelayed(tick, 1000);
     }
 
+    private void confirmStopProgram(String programName) {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setMessage(getString(R.string.program_stop_confirm, programName))
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.program_stop, (dialog, ignored) -> model.stopProgram(this::error))
+                .show();
+    }
+
+    @Override
+    public boolean handleUnsavedReselect() {
+        if ("program_editor".equals(page)) {
+            if (nameField != null) saveName();
+            if (!model.hasUnsavedProgramChanges()) return false;
+            confirmProgramExit(this::goHome);
+            return true;
+        }
+        if ("day_editor".equals(page)) {
+            captureDay(requireArguments().getInt(DAY_INDEX));
+            if (!model.hasUnsavedProgramChanges()) return false;
+            confirmProgramExit(this::goHome);
+            return true;
+        }
+        return false;
+    }
+
+    private void confirmProgramExit(Runnable exit) {
+        Ui.confirmExitDialog(requireContext(),
+                () -> model.saveProgram(exit, this::error),
+                () -> {
+                    model.discardProgram();
+                    exit.run();
+                });
+    }
+
     private void discardAndBack() {
-        if ("program_editor".equals(page)) model.discardProgram();
+        if ("program_editor".equals(page)) {
+            if (nameField != null) saveName();
+            if (model.hasUnsavedProgramChanges()) {
+                confirmProgramExit(this::back);
+                return;
+            }
+            model.discardProgram();
+        }
         if ("day_editor".equals(page)) model.discardDay();
         back();
     }

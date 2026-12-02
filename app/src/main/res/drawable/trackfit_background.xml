@@ -8,7 +8,7 @@
     </item>
     <item>
         <shape>
-            <solid android:color="#99F7F7FD" />
+            <solid android:color="#4DF7F7FD" />
         </shape>
     </item>
 </layer-list>

@@ -70,11 +70,22 @@ public final class AccountViewModel extends ViewModel {
 
     public void saveProfile(String name, int sex, LocalDate birthday, Uri photo,
                             Runnable success, Consumer<String> failure) {
+        saveProfile(name, sex, birthday, photo, false, success, failure);
+    }
+
+    public void saveProfile(String name, int sex, LocalDate birthday, Uri photo, boolean removePhoto,
+                            Runnable success, Consumer<String> failure) {
         writer.execute(() -> {
             String old = avatarName;
             String copied;
             try {
-                copied = photo == null ? old : importPhoto(photo);
+                if (photo != null) {
+                    copied = importPhoto(photo);
+                } else if (removePhoto) {
+                    copied = null;
+                } else {
+                    copied = old;
+                }
             } catch (IOException | SecurityException error) {
                 main.post(() -> {
                     if (!cleared) failure.accept(app.getString(R.string.profile_photo_error));
@@ -83,7 +94,9 @@ public final class AccountViewModel extends ViewModel {
             }
             var profile = new Profile(name, Profile.Sex.values()[sex], birthday, copied);
             account.saveProfile(profile).whenComplete((result, error) -> {
-                if (photo != null) removeFile(error == null && result.saved() ? old : copied);
+                if (photo != null || (removePhoto && old != null)) {
+                    removeFile(error == null && result.saved() ? old : copied);
+                }
                 finish(result, error, success, failure);
             });
         });
@@ -121,6 +134,46 @@ public final class AccountViewModel extends ViewModel {
         }
         main.post(() -> {
             if (!cleared) state.setValue(new State(card, records, value.pushEnabled(), value.loaded()));
+        });
+    }
+
+    public void validateAndLoadPhotoForCrop(Uri photo, Consumer<Bitmap> onValid,
+                                            Runnable onTooSmall, Runnable onError) {
+        writer.execute(() -> {
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inJustDecodeBounds = true;
+            try {
+                try (var input = app.getContentResolver().openInputStream(photo)) {
+                    if (input == null) {
+                        main.post(() -> { if (!cleared) onError.run(); });
+                        return;
+                    }
+                    BitmapFactory.decodeStream(input, null, options);
+                }
+                if (options.outWidth < 256 || options.outHeight < 256) {
+                    main.post(() -> { if (!cleared) onTooSmall.run(); });
+                    return;
+                }
+                options.inJustDecodeBounds = false;
+                options.inSampleSize = 1;
+                while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 1536) {
+                    options.inSampleSize *= 2;
+                }
+                try (var input = app.getContentResolver().openInputStream(photo)) {
+                    if (input == null) {
+                        main.post(() -> { if (!cleared) onError.run(); });
+                        return;
+                    }
+                    Bitmap bitmap = BitmapFactory.decodeStream(input, null, options);
+                    if (bitmap != null) {
+                        main.post(() -> { if (!cleared) onValid.accept(bitmap); });
+                    } else {
+                        main.post(() -> { if (!cleared) onError.run(); });
+                    }
+                }
+            } catch (IOException | SecurityException ignored) {
+                main.post(() -> { if (!cleared) onError.run(); });
+            }
         });
     }
 

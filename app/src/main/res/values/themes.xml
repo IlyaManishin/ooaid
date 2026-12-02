@@ -14,6 +14,7 @@
     <style name="TextAppearance.TrackFit.ScreenTitle" parent="TextAppearance.Material3.TitleLarge">
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">@color/ui_text</item>
+        <item name="android:includeFontPadding">false</item>
     </style>
     <style name="Widget.TrackFit.NavigationIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">@color/ui_mint</item>

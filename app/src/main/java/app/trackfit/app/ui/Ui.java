@@ -38,7 +38,7 @@ final class Ui {
 
     static GradientDrawable surface(Context context, int fill, int radius, int stroke) {
         GradientDrawable shape = new GradientDrawable();
-        shape.setColor(color(context, fill));
+        shape.setColor(fill == 0 ? 0 : color(context, fill));
         shape.setCornerRadius(dp(context, radius));
         if (stroke != 0) shape.setStroke(dp(context, 1), color(context, stroke));
         return shape;
@@ -241,11 +241,14 @@ final class Ui {
         int padX = dp(context, 6);
         int startMargin = dp(context, 14);
         int topOffset = dp(context, 8);
+        float radiusPx = dp(context, radiusDp);
         GradientDrawable fill = surface(context, R.color.ui_card, radiusDp, 0);
         GradientDrawable stroke = new GradientDrawable();
         stroke.setColor(0);
-        stroke.setCornerRadius(dp(context, radiusDp));
-        stroke.setStroke(dp(context, 1), color(context, R.color.ui_border));
+        stroke.setCornerRadius(radiusPx);
+        stroke.setStroke(dp(context, 1), color(context, R.color.ui_gray_stroke));
+        android.graphics.Path clipPath = new android.graphics.Path();
+        android.graphics.RectF rect = new android.graphics.RectF();
 
         android.widget.FrameLayout container = new android.widget.FrameLayout(context) {
             @Override
@@ -254,12 +257,25 @@ final class Ui {
                 int h = getHeight();
                 fill.setBounds(0, topOffset, w, h);
                 fill.draw(canvas);
+
+                rect.set(0, topOffset, w, h);
+                clipPath.reset();
+                clipPath.addRoundRect(rect, radiusPx, radiusPx, android.graphics.Path.Direction.CW);
+                canvas.save();
+                canvas.clipPath(clipPath);
+                super.dispatchDraw(canvas);
+                canvas.restore();
+
                 canvas.save();
                 canvas.clipOutRect(label.getLeft() - padX, 0, label.getRight() + padX, label.getBottom());
                 stroke.setBounds(0, topOffset, w, h);
                 stroke.draw(canvas);
                 canvas.restore();
-                super.dispatchDraw(canvas);
+
+                canvas.save();
+                canvas.translate(label.getLeft(), label.getTop());
+                label.draw(canvas);
+                canvas.restore();
             }
         };
         container.setWillNotDraw(false);

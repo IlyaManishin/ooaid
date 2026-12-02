@@ -287,9 +287,11 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         float r = dp(22);
         nameWrapper.setBoxCornerRadii(r, r, r, r);
         nameWrapper.setBoxBackgroundColor(Ui.color(context, R.color.ui_card));
+        nameWrapper.setBoxStrokeWidth(dp(1));
+        nameWrapper.setBoxStrokeWidthFocused(dp(1));
         nameWrapper.setBoxStrokeColorStateList(new ColorStateList(
                 new int[][]{{android.R.attr.state_focused}, {}},
-                new int[]{Ui.color(context, R.color.ui_green_border), Ui.color(context, R.color.ui_border)}));
+                new int[]{Ui.color(context, R.color.ui_gray_stroke), Ui.color(context, R.color.ui_gray_stroke)}));
         nameWrapper.setHintTextColor(ColorStateList.valueOf(Ui.color(context, R.color.ui_muted)));
         TextInputEditText name = new TextInputEditText(nameWrapper.getContext());
         name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
@@ -301,6 +303,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         nameWrapper.addView(name);
         profileNameField = name;
 
+        LinearLayout nameBlock = Ui.column(context);
         FrameLayout nameContainer = new FrameLayout(context);
         nameContainer.addView(nameWrapper, new FrameLayout.LayoutParams(-1, -2));
         TextView alertBadge = new TextView(context);
@@ -318,11 +321,12 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         badgeParams.setMarginEnd(dp(14));
         badgeParams.topMargin = dp(3);
         nameContainer.addView(alertBadge, badgeParams);
-        Ui.block(content, nameContainer, 0);
+        Ui.block(nameBlock, nameContainer, 0);
 
         LinearLayout warningBubble = createNameWarningBubble(context);
         warningBubble.setVisibility(View.GONE);
-        Ui.block(content, warningBubble, 12);
+        Ui.block(nameBlock, warningBubble, 0);
+        Ui.block(content, nameBlock, 16);
 
         final boolean[] warningShown = {false};
         Ui.limitLength(name, AccountViewModel.MAX_PROFILE_NAME_LENGTH, () -> {
@@ -366,7 +370,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         clear.setGravity(Gravity.CENTER);
         clear.setMinimumHeight(dp(40));
         Ui.pad(clear, 14, 4);
-        Ui.tap(clear, R.color.ui_card, 14, 0, () -> {
+        Ui.tap(clear, 0, 14, 0, () -> {
             birthday = null;
             date.setText(dateLabel());
         });
@@ -374,8 +378,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         clearParams.gravity = Gravity.END;
         clearParams.setMarginEnd(dp(2));
         dateField.addView(clear, clearParams);
-        Ui.tap(dateField, R.color.ui_card, 22, 0, () -> chooseBirthday(date));
-        dateField.setClipToOutline(true);
+        Ui.tap(dateField, 0, 22, 0, () -> chooseBirthday(date));
         Ui.notchedContainer(content, R.string.profile_birthdate_label, 22, dateField, 0);
 
         footer.setVisibility(View.VISIBLE);
@@ -462,8 +465,6 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
 
     private LinearLayout buildGenderToggle(Context context) {
         LinearLayout row = Ui.row(context);
-        row.setClipToOutline(true);
-        Ui.paper(row, R.color.ui_card, 22, 0);
 
         FrameLayout maleSegment = new FrameLayout(context);
         maleSegment.setMinimumHeight(dp(48));
@@ -616,6 +617,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         toggle.setMinHeight(dp(48));
         toggle.setThumbTintList(toggleColors(context, R.color.ui_switch_thumb_off, R.color.ui_switch_thumb_on));
         toggle.setTrackTintList(toggleColors(context, R.color.ui_switch_track_off, R.color.ui_switch_track_on));
+        toggle.setTrackDecorationTintList(toggleColors(context, R.color.ui_switch_thumb_off, R.color.ui_switch_thumb_on));
         toggle.setChecked(checked);
         toggle.setOnCheckedChangeListener((view, value) -> {
             if (!syncingSettings) listener.onCheckedChanged(view, value);

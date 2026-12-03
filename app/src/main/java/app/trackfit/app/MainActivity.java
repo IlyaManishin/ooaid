@@ -12,6 +12,9 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.navigation.NavController;
+import androidx.navigation.NavGraph;
+import androidx.lifecycle.ViewModelProvider;
+import app.trackfit.app.presentation.TrainingViewModel;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
 import app.trackfit.app.databinding.ActivityMainBinding;
@@ -70,6 +73,18 @@ public final class MainActivity extends AppCompatActivity {
         navController = host.getNavController();
         bottomNavigation = binding.bottomNavigation;
         NavigationUI.setupWithNavController(binding.bottomNavigation, navController);
-        binding.bottomNavigation.setOnItemReselectedListener(item -> {});
+        bottomNavigation.setOnItemReselectedListener(item -> {
+            if (!(navController.getGraph().findNode(item.getItemId()) instanceof NavGraph tab)) return;
+            var destination = navController.getCurrentDestination();
+            if (destination == null || destination.getId() == tab.getStartDestinationId()) return;
+            var current = host.getChildFragmentManager().getPrimaryNavigationFragment();
+            if (current instanceof app.trackfit.app.ui.UnsavedChangesGuard guard && guard.handleUnsavedReselect()) {
+                return;
+            }
+            if (destination.getId() == R.id.program_editor_screen || destination.getId() == R.id.day_editor_screen) {
+                new ViewModelProvider(this).get(TrainingViewModel.class).discardProgram();
+            }
+            navController.popBackStack(tab.getStartDestinationId(), false);
+        });
     }
 }

@@ -59,6 +59,11 @@ public class AccountControllerTest {
         time.now = time.now.plusSeconds(86400);
         assertTrue(controller.saveRecord(record.id(), "Press again", parameters).join().saved());
         assertEquals(original, store.records().get(0).date());
+        assertEquals(AccountController.Error.NO_PARAMETERS,
+                controller.saveRecord(record.id(), "Invalid edit", List.of()).join().error());
+        assertEquals(AccountController.Error.NO_PARAMETERS,
+                controller.saveRecord(null, "New without parameters", List.of()).join().error());
+        assertEquals("Press again", store.records().get(0).exercise());
         assertEquals(AccountController.Error.RECORD_MISSING, controller.saveRecord(missing, "Press", parameters).join().error());
         assertEquals(AccountController.Error.EMPTY_EXERCISE, controller.saveRecord(null, " ", parameters).join().error());
         assertEquals(AccountController.Error.INVALID_PARAMETER, controller.saveRecord(null,
@@ -67,6 +72,15 @@ public class AccountControllerTest {
         assertTrue(store.records().isEmpty());
         assertTrue(controller.setPushEnabled(false).join().saved());
         assertFalse(store.pushEnabled());
+    }
+
+    @Test
+    public void limitsProfileNameByUnicodeCodePoints() {
+        String maximum = "💪".repeat(Profile.MAX_NAME_LENGTH);
+        assertTrue(controller.saveProfile(new Profile(maximum, Profile.Sex.UNSPECIFIED, null, null)).join().saved());
+        assertEquals(AccountController.Error.PROFILE_NAME_TOO_LONG,
+                controller.saveProfile(new Profile(maximum + "x", Profile.Sex.UNSPECIFIED, null, null)).join().error());
+        assertEquals(maximum, store.loadProfile().name());
     }
 
     private static final class TestTime implements TimeSource {
@@ -80,6 +94,7 @@ public class AccountControllerTest {
         private final Map<UUID, PersonalRecord> records = new LinkedHashMap<>();
         private Profile profile = Profile.empty();
         private boolean pushEnabled = true;
+        private boolean coachEnabled = true;
         @Override public Profile loadProfile() { return profile; }
         @Override public void saveProfile(Profile value) { profile = value; }
         @Override public List<PersonalRecord> records() { return new ArrayList<>(records.values()); }
@@ -88,6 +103,8 @@ public class AccountControllerTest {
         @Override public void deleteRecord(UUID id) { records.remove(id); }
         @Override public boolean pushEnabled() { return pushEnabled; }
         @Override public void setPushEnabled(boolean enabled) { pushEnabled = enabled; }
+        @Override public boolean coachEnabled() { return coachEnabled; }
+        @Override public void setCoachEnabled(boolean enabled) { coachEnabled = enabled; }
         @Override public String selectedCoachId() { return null; }
         @Override public void setSelectedCoachId(String id) {}
         @Override public <T> T inTransaction(Supplier<T> command) { return command.get(); }

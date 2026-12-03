@@ -33,6 +33,8 @@ import javax.inject.Inject;
 
 @HiltViewModel
 public final class AccountViewModel extends ViewModel {
+    public static final int MAX_PROFILE_NAME_LENGTH = Profile.MAX_NAME_LENGTH;
+
     public record Parameter(String name, String value) {}
     public record Record(UUID id, String exercise, LocalDate date, List<Parameter> parameters) {}
     public record ProfileCard(String name, int sex, LocalDate birthday, Integer age, Bitmap avatar) {}
@@ -68,11 +70,22 @@ public final class AccountViewModel extends ViewModel {
 
     public void saveProfile(String name, int sex, LocalDate birthday, Uri photo,
                             Runnable success, Consumer<String> failure) {
+        saveProfile(name, sex, birthday, photo, false, success, failure);
+    }
+
+    public void saveProfile(String name, int sex, LocalDate birthday, Uri photo, boolean removePhoto,
+                            Runnable success, Consumer<String> failure) {
         writer.execute(() -> {
             String old = avatarName;
             String copied;
             try {
-                copied = photo == null ? old : importPhoto(photo);
+                if (photo != null) {
+                    copied = importPhoto(photo);
+                } else if (removePhoto) {
+                    copied = null;
+                } else {
+                    copied = old;
+                }
             } catch (IOException | SecurityException error) {
                 main.post(() -> {
                     if (!cleared) failure.accept(app.getString(R.string.profile_photo_error));
@@ -81,7 +94,9 @@ public final class AccountViewModel extends ViewModel {
             }
             var profile = new Profile(name, Profile.Sex.values()[sex], birthday, copied);
             account.saveProfile(profile).whenComplete((result, error) -> {
-                if (photo != null) removeFile(error == null && result.saved() ? old : copied);
+                if (photo != null || (removePhoto && old != null)) {
+                    removeFile(error == null && result.saved() ? old : copied);
+                }
                 finish(result, error, success, failure);
             });
         });
@@ -122,6 +137,69 @@ public final class AccountViewModel extends ViewModel {
         });
     }
 
+    public void validateAndLoadPhotoForCrop(Uri photo, Consumer<Bitmap> onValid,
+                                            Runnable onTooSmall, Runnable onError) {
+        writer.execute(() -> {
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inJustDecodeBounds = true;
+            try {
+                try (var input = app.getContentResolver().openInputStream(photo)) {
+                    if (input == null) {
+                        main.post(() -> { if (!cleared) onError.run(); });
+                        return;
+                    }
+                    BitmapFactory.decodeStream(input, null, options);
+                }
+                if (options.outWidth < 256 || options.outHeight < 256) {
+                    main.post(() -> { if (!cleared) onTooSmall.run(); });
+                    return;
+                }
+                options.inJustDecodeBounds = false;
+                options.inSampleSize = 1;
+                while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 1536) {
+                    options.inSampleSize *= 2;
+                }
+                try (var input = app.getContentResolver().openInputStream(photo)) {
+                    if (input == null) {
+                        main.post(() -> { if (!cleared) onError.run(); });
+                        return;
+                    }
+                    Bitmap bitmap = BitmapFactory.decodeStream(input, null, options);
+                    if (bitmap != null) {
+                        main.post(() -> { if (!cleared) onValid.accept(bitmap); });
+                    } else {
+                        main.post(() -> { if (!cleared) onError.run(); });
+                    }
+                }
+            } catch (IOException | SecurityException ignored) {
+                main.post(() -> { if (!cleared) onError.run(); });
+            }
+        });
+    }
+
+    public void previewPhoto(Uri photo, Consumer<Bitmap> onPreview) {
+        writer.execute(() -> {
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inJustDecodeBounds = true;
+            try {
+                try (var input = app.getContentResolver().openInputStream(photo)) {
+                    if (input == null) return;
+                    BitmapFactory.decodeStream(input, null, options);
+                }
+                preparePhotoOptions(options);
+                try (var input = app.getContentResolver().openInputStream(photo)) {
+                    if (input == null) return;
+                    Bitmap bitmap = BitmapFactory.decodeStream(input, null, options);
+                    if (bitmap != null) main.post(() -> {
+                        if (!cleared) onPreview.accept(bitmap);
+                    });
+                }
+            } catch (IOException | SecurityException ignored) {
+                // Saving still validates the original image and reports any import error.
+            }
+        });
+    }
+
     private String importPhoto(Uri photo) throws IOException {
         File directory = directory();
         if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Cannot create avatar directory");
@@ -147,12 +225,16 @@ public final class AccountViewModel extends ViewModel {
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(file.getPath(), options);
+        preparePhotoOptions(options);
+        return BitmapFactory.decodeFile(file.getPath(), options);
+    }
+
+    private static void preparePhotoOptions(BitmapFactory.Options options) {
         options.inJustDecodeBounds = false;
         options.inSampleSize = 1;
         while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 512) {
             options.inSampleSize *= 2;
         }
-        return BitmapFactory.decodeFile(file.getPath(), options);
     }
 
     private File directory() { return new File(app.getFilesDir(), "avatars"); }
@@ -176,12 +258,15 @@ public final class AccountViewModel extends ViewModel {
             var problem = error == null ? result.error() : AccountController.Error.STORAGE;
             int message = switch (problem) {
                 case FUTURE_BIRTHDAY -> R.string.profile_future_birthday;
+                case PROFILE_NAME_TOO_LONG -> R.string.profile_name_too_long;
                 case EMPTY_EXERCISE -> R.string.record_need_exercise;
+                case NO_PARAMETERS -> R.string.record_need_at_least_one_parameter;
                 case INVALID_PARAMETER -> R.string.record_need_parameter;
                 case RECORD_MISSING -> R.string.record_missing;
                 case STORAGE -> R.string.error_storage;
             };
-            failure.accept(app.getString(message));
+            failure.accept(problem == AccountController.Error.PROFILE_NAME_TOO_LONG
+                    ? app.getString(message, MAX_PROFILE_NAME_LENGTH) : app.getString(message));
         });
     }
 

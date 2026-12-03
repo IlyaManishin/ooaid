@@ -49,7 +49,10 @@ import javax.inject.Inject;
 public final class TrainingViewModel extends ViewModel {
     public enum Mode { NO_PROGRAM, REST, WAITING, READY, RUNNING, CLOSED }
 
-    public record ProgramCard(String id, String name, boolean editEnabled, boolean startEnabled) {}
+    public static final int MAX_PROGRAM_NAME_LENGTH = ProgramValidator.MAX_NAME_LENGTH;
+
+    public record ProgramCard(String id, String name, boolean editEnabled, boolean startEnabled,
+                              List<String> leadingTypes, String exerciseSignature) {}
     public enum CalendarStatus {
         TODAY(R.string.cycle_today), LOCKED(R.string.cycle_locked), REST(R.string.day_rest),
         PENDING(R.string.status_pending), RUNNING(R.string.status_running), COMPLETED(R.string.status_completed),
@@ -83,6 +86,7 @@ public final class TrainingViewModel extends ViewModel {
     private List<ProgramController.ProgramSummary> catalog = new ArrayList<>();
     private ProgramDraft draft;
     private ProgramDraft beforeDayEdit;
+    private Program initialProgram;
     private boolean cleared;
     private boolean loaded;
     private int revision;
@@ -125,7 +129,8 @@ public final class TrainingViewModel extends ViewModel {
         List<ProgramCard> result = new ArrayList<>();
         for (var summary : catalog) {
             boolean active = state.run() != null && state.run().program().id().equals(summary.id());
-            result.add(new ProgramCard(summary.id().value().toString(), summary.name(), !active, state.run() == null));
+            result.add(new ProgramCard(summary.id().value().toString(), summary.name(), !active, state.run() == null,
+                    summary.leadingTypes().stream().map(Enum::name).collect(java.util.stream.Collectors.toList()), summary.exerciseSignature()));
         }
         return result;
     }
@@ -228,12 +233,14 @@ public final class TrainingViewModel extends ViewModel {
     public void newProgram() {
         draft = programs.createDraft();
         beforeDayEdit = null;
+        initialProgram = null;
     }
 
     public void editProgram(String id, Runnable ready, Consumer<String> error) {
         complete(programs.load(programId(id)), error, program -> {
             draft = new ProgramDraft(program);
             beforeDayEdit = null;
+            initialProgram = program;
             ready.run();
         });
     }
@@ -246,9 +253,26 @@ public final class TrainingViewModel extends ViewModel {
         });
     }
 
+    public void deleteProgram(String id, Runnable success, Consumer<String> error) {
+        complete(programs.delete(programId(id)), error, ignored -> {
+            if (draft != null && draft.snapshot().id().equals(programId(id))) discardProgram();
+            success.run();
+        });
+    }
+
     public void discardProgram() {
         draft = null;
         beforeDayEdit = null;
+        initialProgram = null;
+    }
+
+    public boolean hasUnsavedProgramChanges() {
+        if (draft == null) return false;
+        Program current = draft.snapshot();
+        if (initialProgram == null) {
+            return !current.name().trim().isEmpty() || !current.days().isEmpty();
+        }
+        return !current.equals(initialProgram);
     }
 
     public DraftState draft() {
@@ -259,7 +283,7 @@ public final class TrainingViewModel extends ViewModel {
         return new DraftState(snapshot.name(), days);
     }
 
-    public void renameProgram(String name) { draft = draft.rename(name); }
+    public void renameProgram(String name) { if (draft != null) draft = draft.rename(name); }
     public void addRest() { draft = draft.addRest(new DayId(UUID.randomUUID())); }
     public void removeDay(int index) { draft = draft.removeDay(index); }
     public void moveDay(int from, int to) { draft = draft.moveDay(from, to); }
@@ -508,6 +532,9 @@ public final class TrainingViewModel extends ViewModel {
     private String errorMessage(DomainError error) {
         if (error instanceof DomainError.ValidationFailed failure) {
             var issue = failure.issues().get(0);
+            if (issue.code() == ProgramValidator.Code.PROGRAM_NAME_TOO_LONG) {
+                return text(R.string.program_name_too_long, MAX_PROGRAM_NAME_LENGTH);
+            }
             int message = switch (issue.code()) {
                 case PROGRAM_NAME -> R.string.error_program_name;
                 case EMPTY_CYCLE, NO_WORK_DAY -> R.string.error_empty_cycle;

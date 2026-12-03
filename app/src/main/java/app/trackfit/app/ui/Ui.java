@@ -5,9 +5,11 @@ import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
+import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -18,6 +20,7 @@ import androidx.core.view.ViewCompat;
 import app.trackfit.app.R;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputEditText;
 
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -35,7 +38,7 @@ final class Ui {
 
     static GradientDrawable surface(Context context, int fill, int radius, int stroke) {
         GradientDrawable shape = new GradientDrawable();
-        shape.setColor(color(context, fill));
+        shape.setColor(fill == 0 ? 0 : color(context, fill));
         shape.setCornerRadius(dp(context, radius));
         if (stroke != 0) shape.setStroke(dp(context, 1), color(context, stroke));
         return shape;
@@ -130,6 +133,14 @@ final class Ui {
         return button;
     }
 
+    static ImageButton compactIconButton(Context context, int resource, int label, int hue, int fill, Runnable action) {
+        ImageButton button = iconButton(context, resource, label, hue, fill, action);
+        button.setBackground(new android.graphics.drawable.InsetDrawable(button.getBackground(), dp(context, 6)));
+        button.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        pad(button, 14, 14);
+        return button;
+    }
+
     static MaterialButton button(Context context, int label, int icon, int fill, int ink, Runnable action) {
         MaterialButton button = new MaterialButton(context);
         ColorStateList tint = new ColorStateList(new int[][] {{-android.R.attr.state_enabled}, {}},
@@ -153,16 +164,138 @@ final class Ui {
         return button;
     }
 
+    static MaterialButton outlinedButton(Context context, int label, int icon, int fill, int ink, int stroke,
+                                         Runnable action) {
+        MaterialButton button = button(context, label, icon, fill, ink, action);
+        button.setCornerRadius(dp(context, 24));
+        if (stroke != 0) stroke(button, stroke);
+        return button;
+    }
+
+    static void stroke(MaterialButton button, int color) {
+        Context context = button.getContext();
+        button.setStrokeColor(ColorStateList.valueOf(color(context, color)));
+        button.setStrokeWidth(dp(context, 1));
+    }
+
+    static void limitLength(EditText field, int max, Runnable onLimit) {
+        field.setFilters(new android.text.InputFilter[]{(source, start, end, dest, first, last) -> {
+            if (start == end) return null;
+            int current = Character.codePointCount(dest, 0, dest.length());
+            int replaced = Character.codePointCount(dest, first, last);
+            int available = Math.max(max, current) - (current - replaced);
+            if (Character.codePointCount(source, start, end) <= available) return null;
+            field.post(onLimit);
+            return source.subSequence(start, Character.offsetByCodePoints(source, start, available));
+        }});
+    }
+
+    static EditText formField(LinearLayout parent, CharSequence label, CharSequence hint, String initial,
+                              int inputType, int fill, int radius) {
+        Context context = parent.getContext();
+        EditText field = new TextInputEditText(context);
+        field.setId(View.generateViewId());
+        if (label != null) {
+            TextView caption = text(context, label, 13, R.color.ui_muted, false);
+            caption.setLabelFor(field.getId());
+            block(parent, caption, 4);
+        }
+        field.setInputType(inputType);
+        if (hint != null) {
+            field.setHint(hint);
+            field.setHintTextColor(color(context, R.color.ui_muted));
+        }
+        field.setText(initial);
+        field.setTextSize(15);
+        field.setTextColor(color(context, R.color.ui_text));
+        field.setMinHeight(dp(context, 48));
+        StateListDrawable background = new StateListDrawable();
+        background.addState(new int[]{android.R.attr.state_focused},
+                surface(context, fill, radius, R.color.ui_green_border));
+        background.addState(new int[]{}, surface(context, fill, radius, R.color.ui_border));
+        field.setBackground(background);
+        field.setBackgroundTintList(null);
+        pad(field, 14, 10);
+        block(parent, field, 10);
+        return field;
+    }
+
     static void brand(LinearLayout parent, Runnable settings) {
         Context context = parent.getContext();
         LinearLayout header = row(context);
+        header.setMinimumHeight(dp(context, 48));
         ImageView logo = icon(context, R.drawable.ic_ui_strength, R.color.ui_green, 28);
         logo.setRotation(-12);
         inline(header, logo, 9);
         weight(header, text(context, context.getText(R.string.app_name), 26, R.color.ui_text, true), 8);
-        header.addView(iconButton(context, R.drawable.ic_ui_settings, R.string.profile_settings,
-                R.color.ui_text, R.color.ui_card, settings));
+        if (settings != null) {
+            header.addView(iconButton(context, R.drawable.ic_ui_settings, R.string.profile_settings,
+                    R.color.ui_text, R.color.ui_card, settings));
+        }
         block(parent, header, 12);
+    }
+
+    static android.widget.FrameLayout notchedContainer(LinearLayout parent, int labelRes, int radiusDp, View child, int gap) {
+        Context context = parent.getContext();
+        TextView label = text(context, context.getText(labelRes), 12, R.color.ui_muted, false);
+        int padX = dp(context, 6);
+        int startMargin = dp(context, 14);
+        int topOffset = dp(context, 10);
+        float radiusPx = dp(context, radiusDp);
+        GradientDrawable fill = surface(context, R.color.ui_card, radiusDp, 0);
+        GradientDrawable stroke = new GradientDrawable();
+        stroke.setColor(0);
+        stroke.setCornerRadius(radiusPx);
+        stroke.setStroke(dp(context, 1), color(context, R.color.ui_gray_stroke));
+        android.graphics.Path clipPath = new android.graphics.Path();
+        android.graphics.RectF rect = new android.graphics.RectF();
+
+        android.widget.FrameLayout container = new android.widget.FrameLayout(context) {
+            @Override
+            protected void dispatchDraw(android.graphics.Canvas canvas) {
+                int w = getWidth();
+                int h = getHeight();
+                fill.setBounds(0, topOffset, w, h);
+                fill.draw(canvas);
+
+                rect.set(0, topOffset, w, h);
+                clipPath.reset();
+                clipPath.addRoundRect(rect, radiusPx, radiusPx, android.graphics.Path.Direction.CW);
+                canvas.save();
+                canvas.clipPath(clipPath);
+                super.dispatchDraw(canvas);
+                canvas.restore();
+
+                canvas.save();
+                canvas.clipOutRect(label.getLeft() - padX, 0, label.getRight() + padX, label.getBottom());
+                stroke.setBounds(0, topOffset, w, h);
+                stroke.draw(canvas);
+                canvas.restore();
+
+                canvas.save();
+                canvas.translate(label.getLeft(), label.getTop());
+                label.draw(canvas);
+                canvas.restore();
+            }
+        };
+        container.setWillNotDraw(false);
+        var childParams = new android.widget.FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+        childParams.topMargin = topOffset;
+        container.addView(child, childParams);
+        var labelParams = new android.widget.FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT);
+        labelParams.gravity = Gravity.TOP | Gravity.START;
+        labelParams.setMarginStart(startMargin);
+        container.addView(label, labelParams);
+        block(parent, container, gap);
+        return container;
+    }
+
+    static AlertDialog confirmExitDialog(Context context, Runnable saveAndExit, Runnable exit) {
+        return new MaterialAlertDialogBuilder(context)
+                .setMessage(R.string.unsaved_changes_message)
+                .setPositiveButton(R.string.unsaved_save_and_exit, (dialog, which) -> saveAndExit.run())
+                .setNegativeButton(R.string.unsaved_exit, (dialog, which) -> exit.run())
+                .show();
     }
 
     static AlertDialog formDialog(View body) {

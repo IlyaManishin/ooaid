@@ -23,6 +23,9 @@ public interface TrackFitDao {
 
     @Upsert void saveProgram(Rows.ProgramRow program);
 
+    @Query("DELETE FROM program WHERE id = :id")
+    void deleteProgram(String id);
+
     @Query("DELETE FROM program_day WHERE program_id = :id")
     void clearDays(String id);
 

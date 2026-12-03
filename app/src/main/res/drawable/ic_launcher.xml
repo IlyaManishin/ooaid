@@ -1,11 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp"
-    android:height="48dp"
-    android:viewportWidth="48"
-    android:viewportHeight="48">
-    <path android:fillColor="#17684D"
-        android:pathData="M12,0H36Q48,0 48,12V36Q48,48 36,48H12Q0,48 0,36V12Q0,0 12,0Z" />
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M10,21H13V17H17V22H31V17H35V21H38V27H35V31H31V26H17V31H13V27H10Z" />
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group>
+        <clip-path
+            android:pathData="M24,0H84Q108,0 108,24V84Q108,108 84,108H24Q0,108 0,84V24Q0,0 24,0Z" />
+        <path
+            android:fillColor="#F4FCF8"
+            android:pathData="M0,0H108V108H0Z" />
+        <path
+            android:fillColor="#D9F6E8"
+            android:pathData="M0,0H58C44,30 22,42 0,44Z" />
+        <path
+            android:fillColor="#DCF8EB"
+            android:pathData="M0,80C22,74 38,88 44,108H0Z" />
+        <path
+            android:fillColor="#CCF3DF"
+            android:pathData="M56,108C62,74 82,58 108,60V108Z" />
+    </group>
+    <path
+        android:fillColor="#117D4D"
+        android:pathData="M24,45C24,43.3 25.3,42 27,42H29C30.7,42 32,43.3 32,45V63C32,64.7 30.7,66 29,66H27C25.3,66 24,64.7 24,63Z" />
+    <path
+        android:fillColor="#117D4D"
+        android:pathData="M33,40C33,37.8 34.8,36 37,36H40C42.2,36 44,37.8 44,40V68C44,70.2 42.2,72 40,72H37C34.8,72 33,70.2 33,68Z" />
+    <path
+        android:fillColor="#117D4D"
+        android:pathData="M43,50H65V58H43Z" />
+    <path
+        android:fillColor="#117D4D"
+        android:pathData="M64,40C64,37.8 65.8,36 68,36H71C73.2,36 75,37.8 75,40V68C75,70.2 73.2,72 71,72H68C65.8,72 64,70.2 64,68Z" />
+    <path
+        android:fillColor="#117D4D"
+        android:pathData="M76,45C76,43.3 77.3,42 79,42H81C82.7,42 84,43.3 84,45V63C84,64.7 82.7,66 81,66H79C77.3,66 76,64.7 76,63Z" />
 </vector>

@@ -117,6 +117,74 @@ public class TrainingViewModelTest {
         assertTrue(store.programs().isEmpty());
     }
 
+    @Test
+    public void deletesInactiveProgramAndBlocksDeletingActiveProgram() {
+        model.newProgram();
+        model.renameProgram("To delete");
+        int day = model.addWork();
+        model.updateDay(day, "Day", "30", null);
+        assertTrue(model.saveExercise("CARDIO", day, -1, Map.of("NAME", "Run", "DURATION_SECONDS", "5")));
+        model.saveDay();
+        model.saveProgram(() -> {}, TrainingViewModelTest::fail);
+        flush();
+        String id = model.catalog().get(0).id();
+
+        model.startProgram(id, 0, () -> {}, TrainingViewModelTest::fail);
+        flush();
+        List<String> errors = new ArrayList<>();
+        model.deleteProgram(id, () -> org.junit.Assert.fail("Active program must not be deleted"), errors::add);
+        flush();
+        assertEquals(1, errors.size());
+        assertEquals(1, model.catalog().size());
+
+        model.stopProgram(TrainingViewModelTest::fail);
+        flush();
+        model.deleteProgram(id, () -> {}, TrainingViewModelTest::fail);
+        flush();
+        assertTrue(model.catalog().isEmpty());
+    }
+
+    @Test
+    public void catalogUsesOnlyMostCommonExerciseTypesAndKeepsSignatureThroughRenames() {
+        model.newProgram();
+        model.renameProgram("Mixed");
+        int day = model.addWork();
+        model.updateDay(day, "Day", "30", null);
+        for (String type : List.of("CARDIO", "BALANCE", "CARDIO", "BALANCE", "STRETCH")) {
+            assertTrue(model.saveExercise(type, day, -1, Map.of("NAME", type, "DURATION_SECONDS", "5")));
+        }
+        model.saveDay();
+        List<String> errors = new ArrayList<>();
+        model.renameProgram("A".repeat(41));
+        model.saveProgram(() -> org.junit.Assert.fail("Long title accepted"), errors::add);
+        flush();
+        assertEquals(1, errors.size());
+
+        model.renameProgram("A".repeat(40));
+        model.saveProgram(() -> {}, TrainingViewModelTest::fail);
+        flush();
+        var original = model.catalog().get(0);
+        assertEquals(List.of("CARDIO", "BALANCE"), original.leadingTypes());
+
+        model.editProgram(original.id(), () -> {}, TrainingViewModelTest::fail);
+        flush();
+        model.renameProgram("Renamed");
+        model.saveProgram(() -> {}, TrainingViewModelTest::fail);
+        flush();
+        assertEquals(original.exerciseSignature(), model.catalog().get(0).exerciseSignature());
+
+        model.editProgram(original.id(), () -> {}, TrainingViewModelTest::fail);
+        flush();
+        model.editDay();
+        model.removeExercise(day, 0);
+        model.saveDay();
+        model.saveProgram(() -> {}, TrainingViewModelTest::fail);
+        flush();
+        var updated = model.catalog().get(0);
+        assertEquals(List.of("BALANCE"), updated.leadingTypes());
+        assertNotEquals(original.exerciseSignature(), updated.exerciseSignature());
+    }
+
     private static void flush() { Shadows.shadowOf(Looper.getMainLooper()).idle(); }
     private static void fail(String message) { org.junit.Assert.fail(message); }
 
@@ -134,6 +202,7 @@ public class TrainingViewModelTest {
         @Override public List<Program> programs() { return List.copyOf(programs.values()); }
         @Override public Optional<Program> load(ProgramId id) { return Optional.ofNullable(programs.get(id)); }
         @Override public void save(Program program) { programs.put(program.id(), program); }
+        @Override public void delete(ProgramId id) { programs.remove(id); }
         @Override public TrainingState loadTraining() { return state; }
         @Override public List<WorkoutLogEntry> entries() { return List.copyOf(log); }
         @Override public <T> T inTransaction(Supplier<T> transaction) { return transaction.get(); }

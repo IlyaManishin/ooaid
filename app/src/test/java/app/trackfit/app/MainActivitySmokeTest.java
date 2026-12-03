@@ -1,10 +1,12 @@
 package app.trackfit.app;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.Manifest;
+import android.app.DatePickerDialog;
 import android.app.Dialog;
 import android.os.Looper;
 import android.view.View;
@@ -12,8 +14,12 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.EditText;
 import android.widget.TextView;
+import androidx.lifecycle.ViewModelProvider;
+import app.trackfit.app.presentation.AccountViewModel;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.Test;
@@ -54,12 +60,24 @@ public class MainActivitySmokeTest {
             click(activity, activity.getString(R.string.profile_settings));
             waitFor(activity, activity.getString(R.string.profile_push));
             click(activity, activity.getString(R.string.tab_coach));
+            tabs.setSelectedItemId(R.id.coach_tab);
+            waitFor(activity, activity.getString(R.string.coach_title));
+            click(activity, "Chloe");
+            click(activity, activity.getString(R.string.coach_choose));
             waitFor(activity, activity.getString(R.string.coach_selected, "Chloe"));
 
             tabs.setSelectedItemId(R.id.profile_tab);
             waitFor(activity, activity.getString(R.string.profile_push));
+            tabs.setSelectedItemId(R.id.profile_tab);
+            waitFor(activity, activity.getString(R.string.profile_edit));
+            tabs.setSelectedItemId(R.id.profile_tab);
+            waitFor(activity, activity.getString(R.string.profile_edit));
             tabs.setSelectedItemId(R.id.progress_tab);
             waitFor(activity, activity.getString(R.string.tab_progress));
+            tabs.setSelectedItemId(R.id.home_tab);
+            waitFor(activity, activity.getString(R.string.program_no_active));
+            click(activity, activity.getString(R.string.profile_settings));
+            waitFor(activity, activity.getString(R.string.profile_push));
             tabs.setSelectedItemId(R.id.home_tab);
             waitFor(activity, activity.getString(R.string.program_no_active));
         }
@@ -96,6 +114,21 @@ public class MainActivitySmokeTest {
             click(activity, activity.getString(R.string.workout_finish));
             clickDialog(activity.getString(R.string.report_next_cycle));
             waitFor(activity, activity.getString(R.string.cycle_waiting));
+        }
+    }
+
+    @Test
+    public void birthdayCalendarEndsToday() throws InterruptedException {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            BottomNavigationView tabs = activity.findViewById(R.id.bottom_navigation);
+            tabs.setSelectedItemId(R.id.profile_tab);
+            click(activity, activity.getString(R.string.profile_edit));
+            click(activity, activity.getString(R.string.profile_date_unspecified));
+            var picker = ((DatePickerDialog) activeDialog()).getDatePicker();
+            var today = new ViewModelProvider(activity).get(AccountViewModel.class).today();
+            assertEquals(today, Instant.ofEpochMilli(picker.getMaxDate())
+                    .atZone(ZoneId.systemDefault()).toLocalDate());
         }
     }
 

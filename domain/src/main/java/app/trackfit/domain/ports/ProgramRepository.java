@@ -9,4 +9,5 @@ public interface ProgramRepository {
     List<Program> programs();
     Optional<Program> load(ProgramId id);
     void save(Program program);
+    void delete(ProgramId id);
 }

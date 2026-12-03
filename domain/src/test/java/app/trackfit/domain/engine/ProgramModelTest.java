@@ -33,6 +33,17 @@ public class ProgramModelTest {
     }
 
     @Test
+    public void nameLimitIsCheckedWhenSavingWithoutBlockingExistingPrograms() {
+        var draft = ProgramDraft.empty(programId).addWork(day, n -> "Workout")
+                .editWork(0, "Workout", 30, null).addExercise(0, pushUp);
+        String maximum = "💪".repeat(ProgramValidator.MAX_NAME_LENGTH);
+        assertTrue(ProgramValidator.validateForSave(draft.rename(maximum).snapshot()).isEmpty());
+        Program legacy = draft.rename(maximum + "x").snapshot();
+        assertEquals(PROGRAM_NAME_TOO_LONG, ProgramValidator.validateForSave(legacy).get(0).code());
+        assertTrue(ProgramValidator.validate(legacy).isEmpty());
+    }
+
+    @Test
     public void dayOperationsPreserveOriginalAndNumberOnlyWorkDays() {
         var saved = new Program(programId, "Week", List.of(new CycleDay.Rest(rest)));
         DayId second = new DayId(UUID.randomUUID());

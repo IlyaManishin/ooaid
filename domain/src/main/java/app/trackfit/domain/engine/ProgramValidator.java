@@ -13,14 +13,23 @@ import java.util.List;
 import java.util.Set;
 
 public final class ProgramValidator {
+    public static final int MAX_NAME_LENGTH = 40;
+
     public enum Code {
-        PROGRAM_NAME, EMPTY_CYCLE, NO_WORK_DAY, DUPLICATE_DAY, DAY_NAME, DAY_DURATION,
+        PROGRAM_NAME, PROGRAM_NAME_TOO_LONG, EMPTY_CYCLE, NO_WORK_DAY, DUPLICATE_DAY, DAY_NAME, DAY_DURATION,
         EMPTY_WORK_DAY, DUPLICATE_EXERCISE, EXERCISE_FIELD
     }
 
     public record Issue(Code code, DayId dayId, ExerciseId exerciseId, Field field) {}
 
     private ProgramValidator() {}
+
+    public static List<Issue> validateForSave(Program program) {
+        if (program.name().codePointCount(0, program.name().length()) > MAX_NAME_LENGTH) {
+            return List.of(new Issue(Code.PROGRAM_NAME_TOO_LONG, null, null, null));
+        }
+        return validate(program);
+    }
 
     public static List<Issue> validate(Program program) {
         List<Issue> issues = new ArrayList<>();

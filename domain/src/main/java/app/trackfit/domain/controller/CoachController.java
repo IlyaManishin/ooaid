@@ -95,13 +95,27 @@ public final class CoachController {
         writer.execute(() -> {
             ensureLoaded();
             CoachDefinition selected = rules.registry().selected(id);
+            settings.setCoachEnabled(true);
             settings.setSelectedCoachId(selected.id());
             line = null;
             publish();
         });
     }
 
+    public void setCoachEnabled(boolean enabled) {
+        writer.execute(() -> {
+            settings.setCoachEnabled(enabled);
+            if (!enabled) line = null;
+            publish();
+        });
+    }
+
     private void evaluate(CoachEvent event) {
+        if (!settings.coachEnabled()) {
+            line = null;
+            publish();
+            return;
+        }
         var context = context();
         var decision = rules.engine().evaluate(event, context);
         if (decision.line() != null) {
@@ -131,6 +145,12 @@ public final class CoachController {
     }
 
     private void publish() {
+        ensureLoaded();
+        if (!settings.coachEnabled()) {
+            line = null;
+            published.update(new State(rules.registry().coaches(), null, null, null));
+            return;
+        }
         var context = context();
         if (line != null && !line.expiresAt().isAfter(context.now())) line = null;
         published.update(new State(rules.registry().coaches(), context.coach(), line,

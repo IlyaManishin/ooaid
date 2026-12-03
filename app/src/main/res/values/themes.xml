@@ -8,12 +8,13 @@
         <item name="colorSecondaryContainer">#DDEFE6</item>
         <item name="colorOnSecondaryContainer">#0F392B</item>
         <item name="colorSurfaceContainer">#EEF5F2</item>
-        <item name="android:windowBackground">@color/ui_background</item>
+        <item name="android:windowBackground">@drawable/trackfit_background</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
     <style name="TextAppearance.TrackFit.ScreenTitle" parent="TextAppearance.Material3.TitleLarge">
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">@color/ui_text</item>
+        <item name="android:includeFontPadding">false</item>
     </style>
     <style name="Widget.TrackFit.NavigationIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">@color/ui_mint</item>

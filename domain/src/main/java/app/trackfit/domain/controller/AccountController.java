@@ -17,7 +17,7 @@ import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
 public final class AccountController {
-    public enum Error { STORAGE, FUTURE_BIRTHDAY, EMPTY_EXERCISE, INVALID_PARAMETER, RECORD_MISSING }
+    public enum Error { STORAGE, FUTURE_BIRTHDAY, PROFILE_NAME_TOO_LONG, EMPTY_EXERCISE, NO_PARAMETERS, INVALID_PARAMETER, RECORD_MISSING }
     public record Result(Error error) {
         public boolean saved() { return error == null; }
     }
@@ -51,7 +51,10 @@ public final class AccountController {
     public CompletableFuture<Result> saveProfile(Profile profile) {
         return submit(() -> {
             if (profile.birthday() != null && profile.birthday().isAfter(today())) return Error.FUTURE_BIRTHDAY;
-            profiles.saveProfile(new Profile(profile.name().trim(), profile.sex(), profile.birthday(), profile.avatar()));
+            String name = profile.name().trim();
+            if (name.codePointCount(0, name.length()) > Profile.MAX_NAME_LENGTH
+                    && !name.equals(profiles.loadProfile().name())) return Error.PROFILE_NAME_TOO_LONG;
+            profiles.saveProfile(new Profile(name, profile.sex(), profile.birthday(), profile.avatar()));
             return null;
         });
     }
@@ -59,6 +62,7 @@ public final class AccountController {
     public CompletableFuture<Result> saveRecord(UUID id, String exercise, List<PersonalRecord.Parameter> parameters) {
         return submit(() -> {
             if (exercise.trim().isEmpty()) return Error.EMPTY_EXERCISE;
+            if (parameters.isEmpty()) return Error.NO_PARAMETERS;
             List<PersonalRecord.Parameter> normalized = new ArrayList<>();
             for (var parameter : parameters) {
                 if (parameter.name().trim().isEmpty() || parameter.value().trim().isEmpty()) {

@@ -181,7 +181,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         ViewCompat.setAccessibilityHeading(title, true);
         Ui.block(details, title, 8);
         String gender = getString(R.string.profile_sex_value, sexOptions()[profile.sex()]);
-        profileDetail(details, R.drawable.ic_ui_person, gender, openEditor);
+        profileDetail(details, R.drawable.ic_gender_symbol, gender, openEditor);
         String age = getString(R.string.profile_age_value, profile.age() == null
                 ? getString(R.string.profile_unspecified) : Integer.toString(profile.age()));
         profileDetail(details, R.drawable.ic_ui_calendar, age, openEditor);
@@ -271,9 +271,9 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         deleteRow.setGravity(Gravity.CENTER);
         deleteRow.setMinimumHeight(dp(40));
         Ui.pad(deleteRow, 12, 6);
-        Ui.inline(deleteRow, Ui.icon(context, R.drawable.ic_ui_delete, R.color.ui_danger_text, 18), 6);
-        deleteRow.addView(Ui.text(context, getString(R.string.profile_delete_photo), 14, R.color.ui_danger_text, false));
-        Ui.tap(deleteRow, R.color.ui_background, 14, 0, this::confirmDeletePhoto);
+        Ui.inline(deleteRow, Ui.icon(context, R.drawable.ic_ui_delete, R.color.ui_rose, 18), 6);
+        deleteRow.addView(Ui.text(context, getString(R.string.profile_delete_photo), 14, R.color.ui_rose, false));
+        Ui.tap(deleteRow, R.color.ui_card, 14, 0, this::confirmDeletePhoto);
         deletePhotoButton = deleteRow;
         avatarBox.addView(deleteRow, new LinearLayout.LayoutParams(-2, -2));
         updateDeletePhotoVisibility();
@@ -282,30 +282,23 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         avatarSlot.addView(avatarBox, slotParams);
         Ui.block(content, avatarSlot, 16);
 
-        var nameWrapper = new TextInputLayout(context, null, com.google.android.material.R.attr.textInputOutlinedStyle);
-        nameWrapper.setHint(getString(R.string.profile_name));
-        float r = dp(22);
-        nameWrapper.setBoxCornerRadii(r, r, r, r);
-        nameWrapper.setBoxBackgroundColor(Ui.color(context, R.color.ui_card));
-        nameWrapper.setBoxStrokeWidth(dp(1));
-        nameWrapper.setBoxStrokeWidthFocused(dp(1));
-        nameWrapper.setBoxStrokeColorStateList(new ColorStateList(
-                new int[][]{{android.R.attr.state_focused}, {}},
-                new int[]{Ui.color(context, R.color.ui_gray_stroke), Ui.color(context, R.color.ui_gray_stroke)}));
-        nameWrapper.setHintTextColor(ColorStateList.valueOf(Ui.color(context, R.color.ui_muted)));
-        TextInputEditText name = new TextInputEditText(nameWrapper.getContext());
+        LinearLayout nameBlock = Ui.column(context);
+        LinearLayout nameInputRow = Ui.row(context);
+        nameInputRow.setMinimumHeight(dp(48));
+        TextInputEditText name = new TextInputEditText(context);
+        name.setId(View.generateViewId());
         name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         name.setText(draftName);
         name.setTextSize(15);
         name.setTextColor(Ui.color(context, R.color.ui_text));
         name.setSingleLine(true);
         name.setMinHeight(dp(48));
-        nameWrapper.addView(name);
+        name.setBackground(null);
+        name.setBackgroundTintList(null);
+        Ui.pad(name, 14, 10);
+        Ui.weight(nameInputRow, name, 4);
         profileNameField = name;
 
-        LinearLayout nameBlock = Ui.column(context);
-        FrameLayout nameContainer = new FrameLayout(context);
-        nameContainer.addView(nameWrapper, new FrameLayout.LayoutParams(-1, -2));
         TextView alertBadge = new TextView(context);
         alertBadge.setText("!");
         alertBadge.setTextSize(14);
@@ -317,11 +310,10 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         badgeBg.setColor(Ui.color(context, R.color.ui_warning_border));
         alertBadge.setBackground(badgeBg);
         alertBadge.setVisibility(View.GONE);
-        var badgeParams = new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.END | Gravity.CENTER_VERTICAL);
+        var badgeParams = new LinearLayout.LayoutParams(dp(24), dp(24));
         badgeParams.setMarginEnd(dp(14));
-        badgeParams.topMargin = dp(3);
-        nameContainer.addView(alertBadge, badgeParams);
-        Ui.block(nameBlock, nameContainer, 0);
+        nameInputRow.addView(alertBadge, badgeParams);
+        Ui.notchedContainer(nameBlock, R.string.profile_name, 22, nameInputRow, 0);
 
         LinearLayout warningBubble = createNameWarningBubble(context);
         warningBubble.setVisibility(View.GONE);
@@ -350,7 +342,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
             }
         });
 
-        LinearLayout sexRow = buildGenderToggle(context);
+        FrameLayout sexRow = buildGenderToggle(context);
         Ui.notchedContainer(content, R.string.profile_sex, 22, sexRow, 16);
 
         LinearLayout dateField = Ui.column(context);
@@ -366,7 +358,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         var ruleParams = new LinearLayout.LayoutParams(-1, dp(1));
         ruleParams.setMargins(dp(14), 0, dp(14), 0);
         dateField.addView(rule, ruleParams);
-        TextView clear = Ui.text(context, getString(R.string.profile_clear_date), 13, R.color.ui_danger_text, true);
+        TextView clear = Ui.text(context, getString(R.string.profile_clear_date), 13, R.color.ui_rose, true);
         clear.setGravity(Gravity.CENTER);
         clear.setMinimumHeight(dp(40));
         Ui.pad(clear, 14, 4);
@@ -463,17 +455,24 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         Ui.pad(editorAvatar, 20, 20);
     }
 
-    private LinearLayout buildGenderToggle(Context context) {
-        LinearLayout row = Ui.row(context);
+    private FrameLayout buildGenderToggle(Context context) {
+        FrameLayout container = new FrameLayout(context);
+        container.setMinimumHeight(dp(48));
 
+        int inset = dp(5);
+        var pillDrawable = new android.graphics.drawable.GradientDrawable();
+        pillDrawable.setCornerRadius(dp(18));
+        View pill = new View(context);
+        pill.setBackground(pillDrawable);
+        pill.setVisibility(View.INVISIBLE);
+        container.addView(pill, new FrameLayout.LayoutParams(0, dp(48) - inset * 2));
+
+        LinearLayout row = Ui.row(context);
         FrameLayout maleSegment = new FrameLayout(context);
         maleSegment.setMinimumHeight(dp(48));
         maleSegment.setContentDescription(getString(R.string.profile_male));
         ImageView maleIcon = Ui.icon(context, R.drawable.ic_gender_male, R.color.ui_gender_male_soft, 22);
         maleSegment.addView(maleIcon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
-
-        View divider = new View(context);
-        divider.setBackgroundColor(Ui.color(context, R.color.ui_border));
 
         FrameLayout femaleSegment = new FrameLayout(context);
         femaleSegment.setMinimumHeight(dp(48));
@@ -481,30 +480,130 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         ImageView femaleIcon = Ui.icon(context, R.drawable.ic_gender_female, R.color.ui_gender_female_soft, 22);
         femaleSegment.addView(femaleIcon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
 
-        Runnable refresh = () -> {
-            boolean maleSelected = draftSex == 1;
-            boolean femaleSelected = draftSex == 2;
-            maleSegment.setBackgroundColor(maleSelected ? Ui.color(context, R.color.ui_blue) : 0);
-            maleIcon.setImageTintList(ColorStateList.valueOf(Ui.color(context,
-                    maleSelected ? R.color.ui_ocean : R.color.ui_gender_male_soft)));
-            femaleSegment.setBackgroundColor(femaleSelected ? Ui.color(context, R.color.ui_pink) : 0);
-            femaleIcon.setImageTintList(ColorStateList.valueOf(Ui.color(context,
-                    femaleSelected ? R.color.ui_rose : R.color.ui_gender_female_soft)));
-        };
-        maleSegment.setOnClickListener(v -> {
-            draftSex = 1;
-            refresh.run();
-        });
-        femaleSegment.setOnClickListener(v -> {
-            draftSex = 2;
-            refresh.run();
-        });
-        refresh.run();
-
         row.addView(maleSegment, new LinearLayout.LayoutParams(0, -2, 1));
-        row.addView(divider, new LinearLayout.LayoutParams(dp(1), -1));
         row.addView(femaleSegment, new LinearLayout.LayoutParams(0, -2, 1));
-        return row;
+        container.addView(row, new FrameLayout.LayoutParams(-1, -2));
+
+        int maleFill = Ui.color(context, R.color.ui_blue);
+        int femaleFill = Ui.color(context, R.color.ui_pink);
+        int maleSoft = Ui.color(context, R.color.ui_gender_male_soft);
+        int maleStrong = Ui.color(context, R.color.ui_ocean);
+        int femaleSoft = Ui.color(context, R.color.ui_gender_female_soft);
+        int femaleStrong = Ui.color(context, R.color.ui_rose);
+        var argb = new android.animation.ArgbEvaluator();
+        android.animation.ValueAnimator[] activeAnimator = {null};
+
+        Runnable applyStatic = () -> {
+            int w = container.getWidth();
+            int h = container.getHeight();
+            if (w > 0 && h > 0) {
+                int half = w / 2;
+                var lp = (FrameLayout.LayoutParams) pill.getLayoutParams();
+                lp.width = Math.max(0, half - inset * 2);
+                lp.height = Math.max(0, h - inset * 2);
+                lp.topMargin = inset;
+                pill.setLayoutParams(lp);
+                if (draftSex == 1) {
+                    pill.setTranslationX(inset);
+                    pillDrawable.setColor(maleFill);
+                    pillDrawable.setAlpha(255);
+                    pill.setVisibility(View.VISIBLE);
+                } else if (draftSex == 2) {
+                    pill.setTranslationX(half + inset);
+                    pillDrawable.setColor(femaleFill);
+                    pillDrawable.setAlpha(255);
+                    pill.setVisibility(View.VISIBLE);
+                } else {
+                    pill.setVisibility(View.INVISIBLE);
+                }
+            }
+            maleIcon.setImageTintList(ColorStateList.valueOf(draftSex == 1 ? maleStrong : maleSoft));
+            femaleIcon.setImageTintList(ColorStateList.valueOf(draftSex == 2 ? femaleStrong : femaleSoft));
+        };
+
+        container.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) applyStatic.run();
+        });
+
+        java.util.function.IntConsumer selectSex = nextSex -> {
+            int prevSex = draftSex;
+            if (prevSex == nextSex) return;
+            draftSex = nextSex;
+            if (activeAnimator[0] != null) activeAnimator[0].cancel();
+
+            int w = container.getWidth();
+            int h = container.getHeight();
+            if (w <= 0 || h <= 0) {
+                applyStatic.run();
+                return;
+            }
+            int half = w / 2;
+            var lp = (FrameLayout.LayoutParams) pill.getLayoutParams();
+            lp.width = Math.max(0, half - inset * 2);
+            lp.height = Math.max(0, h - inset * 2);
+            lp.topMargin = inset;
+            pill.setLayoutParams(lp);
+
+            float targetX = nextSex == 1 ? inset : half + inset;
+            int targetFill = nextSex == 1 ? maleFill : femaleFill;
+
+            if (prevSex == 0) {
+                pill.setTranslationX(targetX);
+                pillDrawable.setColor(targetFill);
+                pillDrawable.setAlpha(0);
+                pill.setVisibility(View.VISIBLE);
+                var animator = android.animation.ValueAnimator.ofFloat(0f, 1f);
+                animator.setDuration(220);
+                animator.addUpdateListener(anim -> {
+                    float f = (float) anim.getAnimatedValue();
+                    pillDrawable.setAlpha(Math.round(255 * f));
+                    if (nextSex == 1) {
+                        maleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(f, maleSoft, maleStrong)));
+                    } else {
+                        femaleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(f, femaleSoft, femaleStrong)));
+                    }
+                });
+                activeAnimator[0] = animator;
+                animator.start();
+            } else {
+                float startX = prevSex == 1 ? inset : half + inset;
+                int startFill = prevSex == 1 ? maleFill : femaleFill;
+                pill.setVisibility(View.VISIBLE);
+                var animator = android.animation.ValueAnimator.ofFloat(0f, 1f);
+                animator.setDuration(280);
+                animator.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+                animator.addUpdateListener(anim -> {
+                    float f = (float) anim.getAnimatedValue();
+                    pill.setTranslationX(startX + (targetX - startX) * f);
+                    if (f <= 0.5f) {
+                        float halfProgress = f * 2f;
+                        pillDrawable.setColor(startFill);
+                        pillDrawable.setAlpha(Math.round(255 * (1f - halfProgress)));
+                        if (prevSex == 1) {
+                            maleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(halfProgress, maleStrong, maleSoft)));
+                        } else {
+                            femaleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(halfProgress, femaleStrong, femaleSoft)));
+                        }
+                    } else {
+                        float halfProgress = (f - 0.5f) * 2f;
+                        pillDrawable.setColor(targetFill);
+                        pillDrawable.setAlpha(Math.round(255 * halfProgress));
+                        if (nextSex == 1) {
+                            maleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(halfProgress, maleSoft, maleStrong)));
+                        } else {
+                            femaleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(halfProgress, femaleSoft, femaleStrong)));
+                        }
+                    }
+                });
+                activeAnimator[0] = animator;
+                animator.start();
+            }
+        };
+
+        maleSegment.setOnClickListener(v -> selectSex.accept(1));
+        femaleSegment.setOnClickListener(v -> selectSex.accept(2));
+        applyStatic.run();
+        return container;
     }
 
     private LinearLayout createNameWarningBubble(Context context) {
@@ -615,6 +714,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         toggle.setTextSize(16);
         toggle.setTextColor(Ui.color(context, R.color.ui_text));
         toggle.setMinHeight(dp(48));
+        toggle.setTrackDecorationResource(R.drawable.ui_switch_track_decoration);
         toggle.setThumbTintList(toggleColors(context, R.color.ui_switch_thumb_off, R.color.ui_switch_thumb_on));
         toggle.setTrackTintList(toggleColors(context, R.color.ui_switch_track_off, R.color.ui_switch_track_on));
         toggle.setTrackDecorationTintList(toggleColors(context, R.color.ui_switch_thumb_off, R.color.ui_switch_thumb_on));

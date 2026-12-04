@@ -1,6 +1,5 @@
 package app.trackfit.app.ui;
 
-import android.app.DatePickerDialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.StateListDrawable;
@@ -288,6 +287,8 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         TextInputEditText name = new TextInputEditText(context);
         name.setId(View.generateViewId());
         name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        name.setHint(R.string.profile_name_hint);
+        name.setHintTextColor(Ui.color(context, R.color.ui_muted));
         name.setText(draftName);
         name.setTextSize(15);
         name.setTextColor(Ui.color(context, R.color.ui_text));
@@ -435,16 +436,15 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
     }
 
     private void confirmDeletePhoto() {
-        new MaterialAlertDialogBuilder(requireContext())
-                .setMessage(R.string.profile_delete_photo_confirm)
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.delete, (dialog, which) -> {
+        Ui.confirmDialog(requireContext(),
+                getString(R.string.profile_delete_photo_confirm),
+                R.string.cancel, null,
+                R.string.delete, () -> {
                     photo = null;
                     removePhoto = true;
                     resetAvatarPlaceholder();
                     updateDeletePhotoVisibility();
-                })
-                .show();
+                });
     }
 
     private void resetAvatarPlaceholder() {
@@ -660,12 +660,10 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
     private void chooseBirthday(TextView date) {
         LocalDate today = account.today();
         LocalDate selected = birthday == null || birthday.isAfter(today) ? today : birthday;
-        DatePickerDialog picker = new DatePickerDialog(requireContext(), (view, year, month, day) -> {
-            birthday = LocalDate.of(year, month + 1, day);
+        BirthDatePickerDialog.show(requireContext(), selected, today, picked -> {
+            birthday = picked;
             date.setText(dateLabel());
-        }, selected.getYear(), selected.getMonthValue() - 1, selected.getDayOfMonth());
-        picker.getDatePicker().setMaxDate(today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli());
-        picker.show();
+        });
     }
 
     private void displayPickedPhoto(Uri uri) {
@@ -792,12 +790,11 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
     }
 
     private void confirmRecordDeletion(AccountViewModel.Record record) {
-        new MaterialAlertDialogBuilder(requireContext())
-                .setMessage(getString(R.string.record_delete_confirm, record.exercise()))
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.delete, (dialog, button) ->
-                        account.deleteRecord(record.id(), () -> {}, this::error))
-                .show();
+        Ui.confirmDialog(requireContext(),
+                getString(R.string.record_delete_confirm, record.exercise()),
+                R.string.cancel, null,
+                R.string.delete, () ->
+                        account.deleteRecord(record.id(), () -> {}, this::error));
     }
 
     private record ParameterInputs(EditText name, EditText value) {}
@@ -812,9 +809,12 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         scroll.addView(form);
         AlertDialog modal = Ui.formDialog(scroll);
         modal.setOnDismissListener(ignored -> recordDialogOpen = false);
-        Ui.dialogHeader(form, record == null ? R.string.record_add : R.string.record_edit, modal::dismiss);
+        Ui.dialogHeader(form, R.drawable.ic_ui_trophy, R.color.ui_green, R.color.ui_mint, 44,
+                record == null ? R.string.record_add : R.string.record_edit, modal::dismiss);
 
         EditText exercise = formField(form, R.string.record_exercise, record == null ? "" : record.exercise());
+        exercise.setHint(R.string.record_exercise_hint);
+        exercise.setHintTextColor(Ui.color(context, R.color.ui_muted));
         divider(form);
         TextView heading = Ui.text(context, getString(R.string.record_parameters), 15, R.color.ui_text, true);
         ViewCompat.setAccessibilityHeading(heading, true);
@@ -822,15 +822,22 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         LinearLayout rows = Ui.column(context);
         Ui.block(form, rows, 0);
         List<ParameterInputs> parameters = new ArrayList<>();
+        Runnable syncParametersUi = () -> {
+            heading.setVisibility(parameters.isEmpty() ? View.VISIBLE : View.GONE);
+            updateParameterHints(context, parameters);
+        };
         if (record != null) {
-            for (var param : record.parameters()) addParameter(rows, parameters, param.name(), param.value());
+            for (var param : record.parameters()) {
+                addParameter(rows, parameters, param.name(), param.value(), syncParametersUi);
+            }
         }
+        syncParametersUi.run();
         TextView formError = Ui.text(context, "", 14, R.color.ui_danger_text, false);
         formError.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         formError.setVisibility(View.GONE);
         Ui.block(form, Ui.button(context, R.string.record_add_parameter, R.drawable.ic_ui_add,
                 R.color.ui_card, R.color.ui_green, () -> {
-                    addParameter(rows, parameters, "", "");
+                    addParameter(rows, parameters, "", "", syncParametersUi);
                     formError.setVisibility(View.GONE);
                 }), 0);
         Ui.block(form, formError, 0);
@@ -899,7 +906,8 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         return field;
     }
 
-    private void addParameter(LinearLayout rows, List<ParameterInputs> inputs, String name, String value) {
+    private void addParameter(LinearLayout rows, List<ParameterInputs> inputs, String name, String value,
+                              Runnable onChanged) {
         Context context = rows.getContext();
         LinearLayout pair = Ui.row(context);
         pair.setGravity(Gravity.BOTTOM);
@@ -911,11 +919,29 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         Ui.weight(pair, key, 8);
         Ui.weight(pair, amount, 4);
         pair.addView(Ui.iconButton(context, R.drawable.ic_ui_delete, R.string.delete,
-                R.color.ui_muted, R.color.ui_card, () -> {
+                R.color.ui_rose, R.color.ui_card, () -> {
                     inputs.remove(parameter);
                     rows.removeView(pair);
+                    onChanged.run();
                 }));
         Ui.block(rows, pair, 8);
+        onChanged.run();
+    }
+
+    private static void updateParameterHints(Context context, List<ParameterInputs> inputs) {
+        int muted = Ui.color(context, R.color.ui_muted);
+        for (int i = 0; i < inputs.size(); i++) {
+            ParameterInputs parameter = inputs.get(i);
+            if (i == 0) {
+                parameter.name().setHint(R.string.record_parameter_name_hint);
+                parameter.name().setHintTextColor(muted);
+                parameter.value().setHint(R.string.record_parameter_value_hint);
+                parameter.value().setHintTextColor(muted);
+            } else {
+                parameter.name().setHint(null);
+                parameter.value().setHint(null);
+            }
+        }
     }
 
     private ImageView avatar(AccountViewModel.ProfileCard profile) {

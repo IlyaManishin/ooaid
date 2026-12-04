@@ -291,11 +291,110 @@ final class Ui {
     }
 
     static AlertDialog confirmExitDialog(Context context, Runnable saveAndExit, Runnable exit) {
-        return new MaterialAlertDialogBuilder(context)
-                .setMessage(R.string.unsaved_changes_message)
-                .setPositiveButton(R.string.unsaved_save_and_exit, (dialog, which) -> saveAndExit.run())
-                .setNegativeButton(R.string.unsaved_exit, (dialog, which) -> exit.run())
-                .show();
+        return confirmDialog(context, context.getText(R.string.unsaved_changes_message),
+                R.string.unsaved_exit, exit, R.string.unsaved_save_and_exit, saveAndExit);
+    }
+
+    static AlertDialog confirmDialog(Context context, CharSequence message,
+                                     int negativeLabel, Runnable onNegative,
+                                     int positiveLabel, Runnable onPositive) {
+        LinearLayout body = column(context);
+        pad(body, 22, 22);
+        TextView textView = text(context, message, 18, R.color.ui_text, false);
+        textView.setLineSpacing(0f, 1.2f);
+        block(body, textView, 22);
+
+        LinearLayout actions = row(context);
+        AlertDialog dialog = new MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_TrackFit_Dialog)
+                .setBackground(dialogWavesBackground(context, R.color.ui_card, R.color.ui_mint, 24))
+                .setView(body)
+                .create();
+        weight(actions, outlinedButton(context, negativeLabel, 0,
+                R.color.ui_mint, R.color.ui_green, 0, () -> {
+                    dialog.dismiss();
+                    if (onNegative != null) onNegative.run();
+                }), 10);
+        weight(actions, outlinedButton(context, positiveLabel, 0,
+                R.color.ui_green, R.color.ui_card, 0, () -> {
+                    dialog.dismiss();
+                    if (onPositive != null) onPositive.run();
+                }), 0);
+        block(body, actions, 0);
+        showFormDialog(dialog);
+        return dialog;
+    }
+
+    static android.graphics.drawable.Drawable dialogWavesBackground(
+            Context context, int baseColorRes, int waveColorRes, int radiusDp) {
+        int baseColor = color(context, baseColorRes);
+        int waveColor = color(context, waveColorRes);
+        float radius = dp(context, radiusDp);
+        return new android.graphics.drawable.Drawable() {
+            private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            private final android.graphics.Path clip = new android.graphics.Path();
+            private final android.graphics.RectF rect = new android.graphics.RectF();
+
+            @Override
+            public void draw(android.graphics.Canvas canvas) {
+                android.graphics.Rect b = getBounds();
+                rect.set(b);
+                clip.reset();
+                clip.addRoundRect(rect, radius, radius, android.graphics.Path.Direction.CW);
+                canvas.save();
+                canvas.clipPath(clip);
+                paint.setColor(baseColor);
+                canvas.drawRect(rect, paint);
+                paint.setColor(waveColor);
+                paint.setAlpha(190);
+                canvas.drawCircle(rect.left + rect.width() * 0.08f, rect.top - rect.height() * 0.08f,
+                        Math.max(rect.width(), rect.height()) * 0.34f, paint);
+                canvas.drawCircle(rect.right - rect.width() * 0.04f, rect.bottom + rect.height() * 0.08f,
+                        Math.max(rect.width(), rect.height()) * 0.36f, paint);
+                paint.setAlpha(255);
+                canvas.restore();
+            }
+
+            @Override public void setAlpha(int alpha) {}
+            @Override public void setColorFilter(android.graphics.ColorFilter colorFilter) {}
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
+    }
+
+    static android.graphics.drawable.Drawable headerWavesBackground(
+            Context context, int baseColorRes, int waveColorRes, int topRadiusDp) {
+        int baseColor = color(context, baseColorRes);
+        int waveColor = color(context, waveColorRes);
+        float r = dp(context, topRadiusDp);
+        float[] radii = {r, r, r, r, 0f, 0f, 0f, 0f};
+        return new android.graphics.drawable.Drawable() {
+            private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            private final android.graphics.Path clip = new android.graphics.Path();
+            private final android.graphics.RectF rect = new android.graphics.RectF();
+
+            @Override
+            public void draw(android.graphics.Canvas canvas) {
+                android.graphics.Rect b = getBounds();
+                rect.set(b);
+                clip.reset();
+                clip.addRoundRect(rect, radii, android.graphics.Path.Direction.CW);
+                canvas.save();
+                canvas.clipPath(clip);
+                paint.setColor(baseColor);
+                canvas.drawRect(rect, paint);
+                paint.setColor(waveColor);
+                paint.setAlpha(140);
+                canvas.drawCircle(rect.left + rect.width() * 0.1f, rect.top - rect.height() * 0.15f,
+                        rect.width() * 0.32f, paint);
+                canvas.drawCircle(rect.right - rect.width() * 0.05f, rect.bottom + rect.height() * 0.1f,
+                        rect.width() * 0.28f, paint);
+                paint.setAlpha(255);
+                canvas.restore();
+            }
+
+            @Override public void setAlpha(int alpha) {}
+            @Override public void setColorFilter(android.graphics.ColorFilter colorFilter) {}
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
     }
 
     static AlertDialog formDialog(View body) {
@@ -317,9 +416,14 @@ final class Ui {
     }
 
     static void dialogHeader(LinearLayout parent, int title, Runnable close) {
+        dialogHeader(parent, R.drawable.ic_ui_strength, R.color.ui_violet, R.color.ui_lilac, 38, title, close);
+    }
+
+    static void dialogHeader(LinearLayout parent, int icon, int iconHue, int badgeFill, int badgeSize,
+                             int title, Runnable close) {
         Context context = parent.getContext();
         LinearLayout header = row(context);
-        header.addView(badge(context, R.drawable.ic_ui_strength, R.color.ui_violet, R.color.ui_lilac, 38));
+        header.addView(badge(context, icon, iconHue, badgeFill, badgeSize));
         TextView label = text(context, context.getText(title), 18, R.color.ui_text, true);
         pad(label, 10, 0);
         ViewCompat.setAccessibilityHeading(label, true);

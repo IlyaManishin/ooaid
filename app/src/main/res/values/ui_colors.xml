@@ -27,9 +27,9 @@
     <color name="ui_peach">#F9ECE5</color>
     <color name="ui_terracotta">#8C4B35</color>
     <color name="ui_switch_track_off">#E5E8EE</color>
-    <color name="ui_switch_track_on">#CBE4D7</color>
+    <color name="ui_switch_track_on">#D7EAE0</color>
     <color name="ui_switch_thumb_off">#9BA4B2</color>
-    <color name="ui_switch_thumb_on">#578E78</color>
+    <color name="ui_switch_thumb_on">#74A38F</color>
     <color name="ui_gender_male_soft">#7FAFD9</color>
     <color name="ui_gender_female_soft">#D988AD</color>
     <color name="ui_warning_fill">#FDE8EC</color>

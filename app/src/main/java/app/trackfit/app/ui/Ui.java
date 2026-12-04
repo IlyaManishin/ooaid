@@ -240,7 +240,7 @@ final class Ui {
         TextView label = text(context, context.getText(labelRes), 12, R.color.ui_muted, false);
         int padX = dp(context, 6);
         int startMargin = dp(context, 14);
-        int topOffset = dp(context, 8);
+        int topOffset = dp(context, 10);
         float radiusPx = dp(context, radiusDp);
         GradientDrawable fill = surface(context, R.color.ui_card, radiusDp, 0);
         GradientDrawable stroke = new GradientDrawable();

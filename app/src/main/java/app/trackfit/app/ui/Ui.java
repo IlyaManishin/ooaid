@@ -203,7 +203,7 @@ final class Ui {
         field.setInputType(inputType);
         if (hint != null) {
             field.setHint(hint);
-            field.setHintTextColor(color(context, R.color.ui_muted));
+            field.setHintTextColor(color(context, R.color.ui_hint));
         }
         field.setText(initial);
         field.setTextSize(15);
@@ -309,16 +309,20 @@ final class Ui {
                 .setBackground(dialogWavesBackground(context, R.color.ui_card, R.color.ui_mint, 24))
                 .setView(body)
                 .create();
-        weight(actions, outlinedButton(context, negativeLabel, 0,
-                R.color.ui_mint, R.color.ui_green, 0, () -> {
+        MaterialButton negativeButton = outlinedButton(context, negativeLabel, 0,
+                R.color.ui_mint, R.color.ui_green, R.color.ui_green, () -> {
                     dialog.dismiss();
                     if (onNegative != null) onNegative.run();
-                }), 10);
-        weight(actions, outlinedButton(context, positiveLabel, 0,
+                });
+        negativeButton.setSingleLine(true);
+        MaterialButton positiveButton = outlinedButton(context, positiveLabel, 0,
                 R.color.ui_green, R.color.ui_card, 0, () -> {
                     dialog.dismiss();
                     if (onPositive != null) onPositive.run();
-                }), 0);
+                });
+        positiveButton.setSingleLine(true);
+        weight(actions, negativeButton, 10);
+        weight(actions, positiveButton, 0);
         block(body, actions, 0);
         showFormDialog(dialog);
         return dialog;

@@ -41,7 +41,7 @@ final class BirthDatePickerDialog {
         LinearLayout header = Ui.column(context);
         header.setBackground(Ui.headerWavesBackground(context, R.color.ui_mint, R.color.ui_switch_track_on, 24));
         Ui.pad(header, 20, 16);
-        TextView yearHeader = Ui.text(context, Integer.toString(selected[0].getYear()), 16, R.color.ui_green, true);
+        TextView yearHeader = Ui.text(context, Integer.toString(selected[0].getYear()), 16, R.color.ui_text, true);
         Ui.block(header, yearHeader, 2);
         TextView dateHeader = Ui.text(context, formatHeaderDate(selected[0]), 26, R.color.ui_text, true);
         Ui.block(header, dateHeader, 0);
@@ -70,7 +70,48 @@ final class BirthDatePickerDialog {
         navRow.addView(nextBtn);
         Ui.block(root, navRow, 4);
 
-        LinearLayout calendarBox = Ui.column(context);
+        Runnable[] onSwipeNext = {null};
+        Runnable[] onSwipePrev = {null};
+        int touchSlop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
+        LinearLayout calendarBox = new LinearLayout(context) {
+            private float downX;
+            private float downY;
+            private boolean swiping;
+
+            @Override
+            public boolean onInterceptTouchEvent(android.view.MotionEvent ev) {
+                switch (ev.getActionMasked()) {
+                    case android.view.MotionEvent.ACTION_DOWN -> {
+                        downX = ev.getX();
+                        downY = ev.getY();
+                        swiping = false;
+                    }
+                    case android.view.MotionEvent.ACTION_MOVE -> {
+                        float dx = ev.getX() - downX;
+                        float dy = ev.getY() - downY;
+                        if (Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(dy)) {
+                            swiping = true;
+                            return true;
+                        }
+                    }
+                }
+                return super.onInterceptTouchEvent(ev);
+            }
+
+            @Override
+            public boolean onTouchEvent(android.view.MotionEvent ev) {
+                if (ev.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                    float dx = ev.getX() - downX;
+                    if (Math.abs(dx) > touchSlop) {
+                        if (dx < 0 && onSwipeNext[0] != null) onSwipeNext[0].run();
+                        else if (dx > 0 && onSwipePrev[0] != null) onSwipePrev[0].run();
+                        return true;
+                    }
+                }
+                return swiping || super.onTouchEvent(ev);
+            }
+        };
+        calendarBox.setOrientation(LinearLayout.VERTICAL);
         Ui.pad(calendarBox, 14, 0);
 
         LinearLayout weekdaysRow = Ui.row(context);
@@ -101,10 +142,9 @@ final class BirthDatePickerDialog {
         Ui.block(calendarBox, daysGrid, 8);
 
         ScrollView yearScroll = new ScrollView(context);
-        GridLayout yearGrid = new GridLayout(context);
-        yearGrid.setColumnCount(3);
-        Ui.pad(yearGrid, 16, 8);
-        yearScroll.addView(yearGrid, new ScrollView.LayoutParams(
+        LinearLayout yearList = Ui.column(context);
+        Ui.pad(yearList, 24, 8);
+        yearScroll.addView(yearList, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
         yearScroll.setVisibility(View.GONE);
 
@@ -124,7 +164,7 @@ final class BirthDatePickerDialog {
         LinearLayout actions = Ui.row(context);
         Ui.pad(actions, 16, 12);
         Ui.weight(actions, Ui.outlinedButton(context, R.string.cancel, 0,
-                R.color.ui_mint, R.color.ui_green, 0, dialog::dismiss), 10);
+                R.color.ui_mint, R.color.ui_green, R.color.ui_green, dialog::dismiss), 10);
         Ui.weight(actions, Ui.outlinedButton(context, R.string.ok, 0,
                 R.color.ui_green, R.color.ui_card, 0, () -> {
                     dialog.dismiss();
@@ -150,7 +190,7 @@ final class BirthDatePickerDialog {
             yearScroll.setVisibility(yearMode[0] ? View.VISIBLE : View.GONE);
 
             if (yearMode[0]) {
-                yearGrid.removeAllViews();
+                yearList.removeAllViews();
                 int maxYear = maxDate.getYear();
                 TextView activeYearView = null;
                 for (int y = MIN_YEAR; y <= maxYear; y++) {
@@ -159,11 +199,11 @@ final class BirthDatePickerDialog {
                     TextView yv = new TextView(context);
                     yv.setText(Integer.toString(yearVal));
                     yv.setGravity(Gravity.CENTER);
-                    yv.setTextSize(15);
+                    yv.setTextSize(18);
                     yv.setTypeface(Typeface.DEFAULT, isCurrent ? Typeface.BOLD : Typeface.NORMAL);
-                    yv.setTextColor(Ui.color(context, isCurrent ? R.color.ui_card : R.color.ui_text));
+                    yv.setTextColor(Ui.color(context, isCurrent ? R.color.ui_green : R.color.ui_text));
                     if (isCurrent) {
-                        yv.setBackground(Ui.surface(context, R.color.ui_green, 20, 0));
+                        yv.setBackground(Ui.surface(context, R.color.ui_switch_track_on, 22, 0));
                         activeYearView = yv;
                     } else {
                         yv.setBackground(null);
@@ -175,12 +215,10 @@ final class BirthDatePickerDialog {
                         yearMode[0] = false;
                         refresh[0].run();
                     });
-                    var yp = new GridLayout.LayoutParams();
-                    yp.width = 0;
-                    yp.height = Ui.dp(context, 42);
-                    yp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
-                    yp.setMargins(Ui.dp(context, 4), Ui.dp(context, 4), Ui.dp(context, 4), Ui.dp(context, 4));
-                    yearGrid.addView(yv, yp);
+                    var yp = new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(context, 46));
+                    yp.setMargins(Ui.dp(context, 48), Ui.dp(context, 2), Ui.dp(context, 48), Ui.dp(context, 2));
+                    yearList.addView(yv, yp);
                 }
                 if (activeYearView != null) {
                     TextView targetView = activeYearView;
@@ -209,10 +247,10 @@ final class BirthDatePickerDialog {
                     cell.setText(Integer.toString(dayNum));
                     cell.setTypeface(Typeface.DEFAULT, isSelected ? Typeface.BOLD : Typeface.NORMAL);
                     if (isSelected) {
-                        cell.setTextColor(Ui.color(context, R.color.ui_card));
+                        cell.setTextColor(Ui.color(context, R.color.ui_green));
                         GradientDrawable circle = new GradientDrawable();
                         circle.setShape(GradientDrawable.OVAL);
-                        circle.setColor(Ui.color(context, R.color.ui_green));
+                        circle.setColor(Ui.color(context, R.color.ui_switch_track_on));
                         circle.setSize(circleSize, circleSize);
                         cell.setBackground(new android.graphics.drawable.InsetDrawable(
                                 circle, Ui.dp(context, 4), Ui.dp(context, 2), Ui.dp(context, 4), Ui.dp(context, 2)));
@@ -235,18 +273,34 @@ final class BirthDatePickerDialog {
             }
         };
 
-        prevBtn.setOnClickListener(v -> {
-            if (!yearMode[0] && displayed[0].getYear() > MIN_YEAR) {
-                displayed[0] = displayed[0].minusMonths(1);
-                refresh[0].run();
-            }
-        });
-        nextBtn.setOnClickListener(v -> {
-            if (!yearMode[0] && displayed[0].isBefore(maxMonth)) {
-                displayed[0] = displayed[0].plusMonths(1);
-                refresh[0].run();
-            }
-        });
+        java.util.function.IntConsumer switchMonth = direction -> {
+            if (yearMode[0]) return;
+            if (direction < 0 && displayed[0].getYear() <= MIN_YEAR) return;
+            if (direction > 0 && !displayed[0].isBefore(maxMonth)) return;
+            displayed[0] = direction > 0 ? displayed[0].plusMonths(1) : displayed[0].minusMonths(1);
+            float shift = daysGrid.getWidth() > 0 ? daysGrid.getWidth() * 0.25f : Ui.dp(context, 60);
+            daysGrid.animate().cancel();
+            daysGrid.animate()
+                    .translationX(-direction * shift)
+                    .alpha(0f)
+                    .setDuration(110)
+                    .withEndAction(() -> {
+                        refresh[0].run();
+                        daysGrid.setTranslationX(direction * shift);
+                        daysGrid.animate()
+                                .translationX(0f)
+                                .alpha(1f)
+                                .setDuration(150)
+                                .start();
+                    })
+                    .start();
+        };
+
+        onSwipePrev[0] = () -> switchMonth.accept(-1);
+        onSwipeNext[0] = () -> switchMonth.accept(1);
+
+        prevBtn.setOnClickListener(v -> switchMonth.accept(-1));
+        nextBtn.setOnClickListener(v -> switchMonth.accept(1));
         monthSelector.setOnClickListener(v -> {
             yearMode[0] = !yearMode[0];
             refresh[0].run();

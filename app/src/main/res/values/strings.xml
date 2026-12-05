@@ -178,10 +178,14 @@
     <string name="profile_photo_too_small">Изображение слишком маленькое. Минимальное разрешение — 256 × 256 пикселей.</string>
     <string name="profile_crop_photo">Обрезка фотографии</string>
     <string name="unsaved_changes_message">Сохранить внесённые изменения перед выходом?</string>
-    <string name="unsaved_save_and_exit">Сохранить и выйти</string>
-    <string name="unsaved_exit">Выйти</string>
+    <string name="unsaved_save_and_exit">Сохранить</string>
+    <string name="unsaved_exit">Не сохранять</string>
     <string name="ok">ОК</string>
     <string name="profile_name_hint">Ваше имя</string>
+    <string name="profile_tap_avatar_hint">Нажмите на аватар для выбора фото</string>
+    <string name="profile_crop_photo_action">Обрезать фото</string>
+    <string name="profile_clear_date_confirm">Очистить дату рождения?</string>
+    <string name="profile_clear_date_action">Очистить</string>
     <string name="record_exercise_hint">Ваше упражнение</string>
     <string name="record_parameter_name_hint">Вес</string>
     <string name="record_parameter_value_hint">100 кг</string>

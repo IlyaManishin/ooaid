@@ -117,6 +117,7 @@
     <string name="coach_character">Характер</string>
     <string name="coach_bio">О себе</string>
     <string name="coach_choose">Выбрать тренера</string>
+    <string name="coach_unselect">Отказаться от тренера</string>
     <string name="coach_fallback">Продолжай в удобном темпе.</string>
     <string name="profile_title">TrackFit Профиль</string>
     <string name="profile_default_name">Имя не указано</string>
@@ -189,6 +190,9 @@
     <string name="record_exercise_hint">Ваше упражнение</string>
     <string name="record_parameter_name_hint">Вес</string>
     <string name="record_parameter_value_hint">100 кг</string>
+    <string name="record_discard_confirm">Закрыть без сохранения изменений?</string>
+    <string name="record_discard_stay">Остаться</string>
+    <string name="record_discard_close">Закрыть</string>
     <string name="picker_previous_month">Предыдущий месяц</string>
     <string name="picker_next_month">Следующий месяц</string>
     <string name="picker_choose_year">Выбрать год</string>

@@ -203,7 +203,7 @@ final class BirthDatePickerDialog {
                     yv.setTypeface(Typeface.DEFAULT, isCurrent ? Typeface.BOLD : Typeface.NORMAL);
                     yv.setTextColor(Ui.color(context, isCurrent ? R.color.ui_green : R.color.ui_text));
                     if (isCurrent) {
-                        yv.setBackground(Ui.surface(context, R.color.ui_switch_track_on, 22, 0));
+                        yv.setBackground(Ui.surface(context, R.color.ui_mint, 22, 0));
                         activeYearView = yv;
                     } else {
                         yv.setBackground(null);
@@ -250,7 +250,7 @@ final class BirthDatePickerDialog {
                         cell.setTextColor(Ui.color(context, R.color.ui_green));
                         GradientDrawable circle = new GradientDrawable();
                         circle.setShape(GradientDrawable.OVAL);
-                        circle.setColor(Ui.color(context, R.color.ui_switch_track_on));
+                        circle.setColor(Ui.color(context, R.color.ui_mint));
                         circle.setSize(circleSize, circleSize);
                         cell.setBackground(new android.graphics.drawable.InsetDrawable(
                                 circle, Ui.dp(context, 4), Ui.dp(context, 2), Ui.dp(context, 4), Ui.dp(context, 2)));

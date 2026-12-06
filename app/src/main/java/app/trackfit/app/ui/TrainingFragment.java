@@ -1,6 +1,5 @@
 package app.trackfit.app.ui;
 
-import android.app.TimePickerDialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
@@ -418,12 +417,11 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
     }
 
     private void confirmDeleteProgram(TrainingViewModel.ProgramCard program) {
-        new MaterialAlertDialogBuilder(requireContext())
-                .setMessage(getString(R.string.program_delete_confirm, program.name()))
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.delete, (dialog, ignored) ->
-                        model.deleteProgram(program.id(), () -> programIcons.remove(program.id()), this::error))
-                .show();
+        Ui.confirmDialog(requireContext(),
+                getString(R.string.program_delete_confirm, program.name()),
+                R.string.cancel, null,
+                R.string.delete, () ->
+                        model.deleteProgram(program.id(), () -> programIcons.remove(program.id()), this::error));
     }
 
     private void showProgramEditor() {
@@ -550,11 +548,11 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         Ui.block(panel, Ui.outlinedButton(context, R.string.day_autostart, 0,
                 R.color.ui_card, R.color.ui_text, R.color.ui_border, () -> {
                     LocalTime initial = autoStart == null ? LocalTime.of(18, 30) : autoStart;
-                    new TimePickerDialog(requireContext(), (picker, hour, minute) -> {
-                        autoStart = LocalTime.of(hour, minute);
+                    AutoStartTimePickerDialog.show(requireContext(), initial, picked -> {
+                        autoStart = picked;
                         captureDay(dayIndex);
                         render();
-                    }, initial.getHour(), initial.getMinute(), true).show();
+                    });
                 }), 8);
         if (autoStart != null) {
             Ui.block(panel, Ui.outlinedButton(context, R.string.day_clear_autostart, 0,

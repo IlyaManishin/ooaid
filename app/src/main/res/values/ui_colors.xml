@@ -34,4 +34,7 @@
     <color name="ui_gender_female_soft">#D988AD</color>
     <color name="ui_warning_fill">#FDE8EC</color>
     <color name="ui_warning_border">#E54861</color>
+    <color name="ui_hint">#9AA5B5</color>
+    <color name="ui_yellow_fill">#FEF5D4</color>
+    <color name="ui_yellow_ink">#C98A12</color>
 </resources>

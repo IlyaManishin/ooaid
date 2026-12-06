@@ -57,8 +57,28 @@ public class AccountControllerTest {
         assertEquals("Reps", record.parameters().get(1).name());
 
         time.now = time.now.plusSeconds(86400);
-        assertTrue(controller.saveRecord(record.id(), "Press again", parameters).join().saved());
+        LocalDate nextDay = LocalDate.of(2026, 11, 25);
+        assertTrue(controller.saveRecord(record.id(), "Press", List.of(
+                new PersonalRecord.Parameter("Weight", "70 kg"),
+                new PersonalRecord.Parameter("Reps", "8"))).join().saved());
         assertEquals(original, store.records().get(0).date());
+
+        assertTrue(controller.saveRecord(record.id(), "Press again", parameters).join().saved());
+        assertEquals(nextDay, store.records().get(0).date());
+
+        time.now = time.now.plusSeconds(86400);
+        LocalDate thirdDay = LocalDate.of(2026, 11, 26);
+        assertTrue(controller.saveRecord(record.id(), "Press again", List.of(
+                new PersonalRecord.Parameter("Weight", "75 kg"),
+                new PersonalRecord.Parameter("Reps", "8"))).join().saved());
+        assertEquals(thirdDay, store.records().get(0).date());
+
+        time.now = time.now.plusSeconds(86400);
+        LocalDate fourthDay = LocalDate.of(2026, 11, 27);
+        assertTrue(controller.saveRecord(record.id(), "Press again", List.of(
+                new PersonalRecord.Parameter("Weight", "75 kg"))).join().saved());
+        assertEquals(fourthDay, store.records().get(0).date());
+
         assertEquals(AccountController.Error.NO_PARAMETERS,
                 controller.saveRecord(record.id(), "Invalid edit", List.of()).join().error());
         assertEquals(AccountController.Error.NO_PARAMETERS,

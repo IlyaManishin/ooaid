@@ -73,8 +73,12 @@ public final class AccountController {
             return transactions.inTransaction(() -> {
                 PersonalRecord previous = id == null ? null : records.findRecord(id);
                 if (id != null && previous == null) return Error.RECORD_MISSING;
+                String trimmedExercise = exercise.trim();
+                boolean changed = previous == null
+                        || !previous.exercise().equals(trimmedExercise)
+                        || !previous.parameters().equals(normalized);
                 records.saveRecord(new PersonalRecord(id == null ? UUID.randomUUID() : id,
-                        exercise.trim(), previous == null ? today() : previous.date(), normalized));
+                        trimmedExercise, changed ? today() : previous.date(), normalized));
                 return null;
             });
         });

@@ -119,7 +119,7 @@
     <string name="coach_choose">Выбрать тренера</string>
     <string name="coach_fallback">Продолжай в удобном темпе.</string>
     <string name="profile_title">TrackFit Профиль</string>
-    <string name="profile_default_name">Ваш профиль</string>
+    <string name="profile_default_name">Имя не указано</string>
     <string name="profile_edit">Редактировать профиль</string>
     <string name="profile_edit_title">Редактор профиля</string>
     <string name="profile_name">Имя пользователя</string>
@@ -178,6 +178,51 @@
     <string name="profile_photo_too_small">Изображение слишком маленькое. Минимальное разрешение — 256 × 256 пикселей.</string>
     <string name="profile_crop_photo">Обрезка фотографии</string>
     <string name="unsaved_changes_message">Сохранить внесённые изменения перед выходом?</string>
-    <string name="unsaved_save_and_exit">Сохранить и выйти</string>
-    <string name="unsaved_exit">Выйти</string>
+    <string name="unsaved_save_and_exit">Сохранить</string>
+    <string name="unsaved_exit">Не сохранять</string>
+    <string name="ok">ОК</string>
+    <string name="profile_name_hint">Ваше имя</string>
+    <string name="profile_tap_avatar_hint">Нажмите на аватар для выбора фото</string>
+    <string name="profile_crop_photo_action">Обрезать фото</string>
+    <string name="profile_clear_date_confirm">Очистить дату рождения?</string>
+    <string name="profile_clear_date_action">Очистить</string>
+    <string name="record_exercise_hint">Ваше упражнение</string>
+    <string name="record_parameter_name_hint">Вес</string>
+    <string name="record_parameter_value_hint">100 кг</string>
+    <string name="picker_previous_month">Предыдущий месяц</string>
+    <string name="picker_next_month">Следующий месяц</string>
+    <string name="picker_choose_year">Выбрать год</string>
+    <string name="time_picker_title">Время</string>
+    <string name="time_picker_enter_time">Введите время</string>
+    <string name="time_picker_hours_short">ч.</string>
+    <string name="time_picker_minutes_short">мин.</string>
+    <string name="time_picker_hours_label">Часы</string>
+    <string name="time_picker_minutes_label">Минуты</string>
+    <string name="time_picker_switch_to_keyboard">Переключиться на ввод с клавиатуры</string>
+    <string name="time_picker_switch_to_clock">Переключиться на циферблат</string>
+    <string name="time_picker_invalid">Введите время от 00:00 до 23:59</string>
+    <string name="picker_month_year">%1$s %2$d г.</string>
+    <string-array name="picker_months">
+        <item>Январь</item>
+        <item>Февраль</item>
+        <item>Март</item>
+        <item>Апрель</item>
+        <item>Май</item>
+        <item>Июнь</item>
+        <item>Июль</item>
+        <item>Август</item>
+        <item>Сентябрь</item>
+        <item>Октябрь</item>
+        <item>Ноябрь</item>
+        <item>Декабрь</item>
+    </string-array>
+    <string-array name="picker_weekdays">
+        <item>П</item>
+        <item>В</item>
+        <item>С</item>
+        <item>Ч</item>
+        <item>П</item>
+        <item>С</item>
+        <item>В</item>
+    </string-array>
 </resources>

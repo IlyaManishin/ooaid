@@ -9,6 +9,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.net.Uri;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
@@ -30,6 +31,7 @@ final class AvatarCropDialog {
         Ui.pad(body, 16, 16);
 
         TextView title = Ui.text(context, context.getString(R.string.profile_crop_photo), 18, R.color.ui_text, true);
+        title.setGravity(Gravity.CENTER_HORIZONTAL);
         ViewCompat.setAccessibilityHeading(title, true);
         Ui.block(body, title, 12);
 
@@ -44,7 +46,7 @@ final class AvatarCropDialog {
         Ui.weight(actions, Ui.outlinedButton(context, R.string.cancel, 0,
                 R.color.ui_card, R.color.ui_text, R.color.ui_border, dialog::dismiss), 8);
         Ui.weight(actions, Ui.outlinedButton(context, R.string.done, 0,
-                R.color.ui_save_black, R.color.ui_card, 0, () -> {
+                R.color.ui_text, R.color.ui_card, 0, () -> {
                     Bitmap cropped = cropView.crop(512);
                     try {
                         File out = File.createTempFile("avatar-crop-", ".png", context.getCacheDir());

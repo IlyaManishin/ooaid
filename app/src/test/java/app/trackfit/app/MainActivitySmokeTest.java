@@ -1,12 +1,12 @@
 package app.trackfit.app;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.Manifest;
-import android.app.DatePickerDialog;
 import android.app.Dialog;
 import android.os.Looper;
 import android.view.View;
@@ -18,8 +18,7 @@ import androidx.lifecycle.ViewModelProvider;
 import app.trackfit.app.presentation.AccountViewModel;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.Test;
@@ -125,11 +124,30 @@ public class MainActivitySmokeTest {
             tabs.setSelectedItemId(R.id.profile_tab);
             click(activity, activity.getString(R.string.profile_edit));
             click(activity, activity.getString(R.string.profile_date_unspecified));
-            var picker = ((DatePickerDialog) activeDialog()).getDatePicker();
-            var today = new ViewModelProvider(activity).get(AccountViewModel.class).today();
-            assertEquals(today, Instant.ofEpochMilli(picker.getMaxDate())
-                    .atZone(ZoneId.systemDefault()).toLocalDate());
+            Dialog dialog = activeDialog();
+            View decor = dialog.getWindow().getDecorView();
+            LocalDate today = new ViewModelProvider(activity).get(AccountViewModel.class).today();
+            View nextMonth = findContentDescription(decor, activity.getString(R.string.picker_next_month));
+            assertNotNull(nextMonth);
+            assertFalse(nextMonth.isEnabled());
+            if (today.getDayOfMonth() < today.lengthOfMonth()) {
+                View tomorrowCell = findText(decor, Integer.toString(today.getDayOfMonth() + 1));
+                assertNotNull(tomorrowCell);
+                assertFalse(tomorrowCell.isClickable());
+            }
         }
+    }
+
+    private static View findContentDescription(View root, String description) {
+        if (root.getContentDescription() != null
+                && description.contentEquals(root.getContentDescription())) return root;
+        if (root instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findContentDescription(group.getChildAt(i), description);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private static Dialog activeDialog() {

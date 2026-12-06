@@ -1,6 +1,5 @@
 package app.trackfit.app.ui;
 
-import android.app.DatePickerDialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.StateListDrawable;
@@ -56,7 +55,8 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
     private LinearLayout coachBar;
     private TextView coachName;
     private ImageView editorAvatar;
-    private View deletePhotoButton;
+    private View avatarHintView;
+    private View avatarActionsRow;
     private MaterialSwitch coachToggle;
     private MaterialSwitch pushToggle;
     private boolean syncingSettings;
@@ -79,7 +79,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
                     photo = cropped;
                     removePhoto = false;
                     displayPickedPhoto(cropped);
-                    updateDeletePhotoVisibility();
+                    updatePhotoControls();
                 }, () -> error(getString(R.string.profile_photo_error))),
                 () -> new MaterialAlertDialogBuilder(requireContext())
                         .setMessage(R.string.profile_photo_too_small)
@@ -129,7 +129,8 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         coachBar = null;
         coachName = null;
         editorAvatar = null;
-        deletePhotoButton = null;
+        avatarHintView = null;
+        avatarActionsRow = null;
         profileNameField = null;
         coachToggle = null;
         pushToggle = null;
@@ -169,10 +170,9 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         Ui.paper(identity, R.color.ui_card, 18, R.color.ui_border);
 
         ImageView avatar = avatar(profile);
-        avatar.setContentDescription(getString(R.string.profile_edit));
         var avatarParams = new LinearLayout.LayoutParams(dp(94), dp(104));
         avatarParams.setMarginEnd(dp(10));
-        Ui.tap(avatar, R.color.ui_neutral, 14, 0, openEditor);
+        Ui.paper(avatar, R.color.ui_neutral, 14, 0);
         identity.addView(avatar, avatarParams);
 
         LinearLayout details = Ui.column(context);
@@ -181,10 +181,12 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         ViewCompat.setAccessibilityHeading(title, true);
         Ui.block(details, title, 8);
         String gender = getString(R.string.profile_sex_value, sexOptions()[profile.sex()]);
-        profileDetail(details, R.drawable.ic_gender_symbol, gender, openEditor);
+        int sexIcon = profile.sex() == 1 ? R.drawable.ic_gender_male
+                : profile.sex() == 2 ? R.drawable.ic_gender_female : R.drawable.ic_gender_symbol;
+        profileDetail(details, sexIcon, gender, null);
         String age = getString(R.string.profile_age_value, profile.age() == null
                 ? getString(R.string.profile_unspecified) : Integer.toString(profile.age()));
-        profileDetail(details, R.drawable.ic_ui_calendar, age, openEditor);
+        profileDetail(details, R.drawable.ic_ui_calendar, age, null);
         coachName = profileDetail(details, R.drawable.ic_tab_coach, getString(R.string.ui_profile_no_coach),
                 this::openCoachSelection);
         Ui.weight(identity, details, 0);
@@ -215,12 +217,18 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         LinearLayout row = Ui.row(context);
         row.setMinimumHeight(dp(48));
         Ui.pad(row, 6, 4);
-        Ui.tap(row, R.color.ui_neutral, 10, 0, open);
+        if (open != null) {
+            Ui.tap(row, R.color.ui_neutral, 10, 0, open);
+        } else {
+            Ui.paper(row, R.color.ui_neutral, 10, 0);
+        }
         row.addView(Ui.icon(context, icon, R.color.ui_muted, 18));
         TextView value = Ui.text(context, label, 13, R.color.ui_text, false);
         Ui.pad(value, 6, 0);
         Ui.weight(row, value, 0);
-        row.addView(Ui.icon(context, R.drawable.ic_ui_chevron, R.color.ui_muted, 16));
+        if (open != null) {
+            row.addView(Ui.icon(context, R.drawable.ic_ui_chevron, R.color.ui_muted, 16));
+        }
         Ui.block(parent, row, 4);
         return value;
     }
@@ -267,16 +275,33 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         avatarBox.addView(editorAvatar, avatarParams);
         if (photo != null) displayPickedPhoto(photo);
 
-        LinearLayout deleteRow = Ui.row(context);
-        deleteRow.setGravity(Gravity.CENTER);
-        deleteRow.setMinimumHeight(dp(40));
-        Ui.pad(deleteRow, 12, 6);
-        Ui.inline(deleteRow, Ui.icon(context, R.drawable.ic_ui_delete, R.color.ui_rose, 18), 6);
-        deleteRow.addView(Ui.text(context, getString(R.string.profile_delete_photo), 14, R.color.ui_rose, false));
-        Ui.tap(deleteRow, 0, 14, 0, this::confirmDeletePhoto);
-        deletePhotoButton = deleteRow;
-        avatarBox.addView(deleteRow, new LinearLayout.LayoutParams(-2, -2));
-        updateDeletePhotoVisibility();
+        FrameLayout controlsSlot = new FrameLayout(context);
+        var controlsParams = new LinearLayout.LayoutParams(-2, dp(44));
+        controlsParams.gravity = Gravity.CENTER_HORIZONTAL;
+
+        TextView tapHint = Ui.text(context, getString(R.string.profile_tap_avatar_hint), 13, R.color.ui_hint, false);
+        tapHint.setSingleLine(true);
+        tapHint.setGravity(Gravity.CENTER);
+        Ui.pad(tapHint, 8, 4);
+        tapHint.setOnClickListener(v -> choosePhoto());
+        avatarHintView = tapHint;
+        controlsSlot.addView(tapHint, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+
+        LinearLayout actionsRow = Ui.row(context);
+        actionsRow.setGravity(Gravity.CENTER);
+        android.widget.ImageButton deleteBtn = avatarControlButton(context, R.drawable.ic_ui_delete,
+                R.string.profile_delete_photo, R.color.ui_rose, this::confirmDeletePhoto);
+        android.widget.ImageButton cropBtn = avatarControlButton(context, R.drawable.ic_ui_crop,
+                R.string.profile_crop_photo_action, R.color.ui_muted, this::cropCurrentPhoto);
+        var deleteParams = new LinearLayout.LayoutParams(dp(40), dp(40));
+        deleteParams.setMarginEnd(dp(16));
+        actionsRow.addView(deleteBtn, deleteParams);
+        actionsRow.addView(cropBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        avatarActionsRow = actionsRow;
+        controlsSlot.addView(actionsRow, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+
+        avatarBox.addView(controlsSlot, controlsParams);
+        updatePhotoControls();
 
         var slotParams = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         avatarSlot.addView(avatarBox, slotParams);
@@ -288,6 +313,8 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         TextInputEditText name = new TextInputEditText(context);
         name.setId(View.generateViewId());
         name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        name.setHint(R.string.profile_name_hint);
+        name.setHintTextColor(Ui.color(context, R.color.ui_hint));
         name.setText(draftName);
         name.setTextSize(15);
         name.setTextColor(Ui.color(context, R.color.ui_text));
@@ -362,10 +389,13 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         clear.setGravity(Gravity.CENTER);
         clear.setMinimumHeight(dp(40));
         Ui.pad(clear, 14, 4);
-        Ui.tap(clear, 0, 14, 0, () -> {
-            birthday = null;
-            date.setText(dateLabel());
-        });
+        Ui.tap(clear, 0, 14, 0, () -> Ui.confirmDialog(requireContext(),
+                getString(R.string.profile_clear_date_confirm),
+                R.string.cancel, null,
+                R.string.profile_clear_date_action, () -> {
+                    birthday = null;
+                    date.setText(dateLabel());
+                }));
         var clearParams = new LinearLayout.LayoutParams(-2, -2);
         clearParams.gravity = Gravity.END;
         clearParams.setMarginEnd(dp(2));
@@ -428,23 +458,49 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         return true;
     }
 
-    private void updateDeletePhotoVisibility() {
-        if (deletePhotoButton == null) return;
+    private void updatePhotoControls() {
         boolean hasPhoto = photo != null || (initialProfile != null && initialProfile.avatar() != null && !removePhoto);
-        deletePhotoButton.setVisibility(hasPhoto ? View.VISIBLE : View.GONE);
+        if (avatarHintView != null) avatarHintView.setVisibility(hasPhoto ? View.GONE : View.VISIBLE);
+        if (avatarActionsRow != null) avatarActionsRow.setVisibility(hasPhoto ? View.VISIBLE : View.GONE);
+    }
+
+    private android.widget.ImageButton avatarControlButton(Context context, int iconRes, int labelRes,
+                                                           int tintRes, Runnable action) {
+        android.widget.ImageButton btn = new android.widget.ImageButton(context);
+        btn.setImageResource(iconRes);
+        btn.setImageTintList(ColorStateList.valueOf(Ui.color(context, tintRes)));
+        btn.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        btn.setContentDescription(getString(labelRes));
+        Ui.pad(btn, 11, 11);
+        Ui.tap(btn, 0, 20, 0, action);
+        return btn;
+    }
+
+    private void cropCurrentPhoto() {
+        if (photo != null) {
+            onPhotoPicked(photo);
+            return;
+        }
+        if (initialProfile != null && initialProfile.avatar() != null && !removePhoto) {
+            AvatarCropDialog.show(requireContext(), initialProfile.avatar(), cropped -> {
+                photo = cropped;
+                removePhoto = false;
+                displayPickedPhoto(cropped);
+                updatePhotoControls();
+            }, () -> error(getString(R.string.profile_photo_error)));
+        }
     }
 
     private void confirmDeletePhoto() {
-        new MaterialAlertDialogBuilder(requireContext())
-                .setMessage(R.string.profile_delete_photo_confirm)
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.delete, (dialog, which) -> {
+        Ui.confirmDialog(requireContext(),
+                getString(R.string.profile_delete_photo_confirm),
+                R.string.cancel, null,
+                R.string.delete, () -> {
                     photo = null;
                     removePhoto = true;
                     resetAvatarPlaceholder();
-                    updateDeletePhotoVisibility();
-                })
-                .show();
+                    updatePhotoControls();
+                });
     }
 
     private void resetAvatarPlaceholder() {
@@ -487,9 +543,8 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
 
         int maleFill = Ui.color(context, R.color.ui_blue);
         int femaleFill = Ui.color(context, R.color.ui_pink);
-        int maleSoft = Ui.color(context, R.color.ui_gender_male_soft);
+        int unselectedGray = Ui.color(context, R.color.ui_muted);
         int maleStrong = Ui.color(context, R.color.ui_ocean);
-        int femaleSoft = Ui.color(context, R.color.ui_gender_female_soft);
         int femaleStrong = Ui.color(context, R.color.ui_rose);
         var argb = new android.animation.ArgbEvaluator();
         android.animation.ValueAnimator[] activeAnimator = {null};
@@ -518,8 +573,8 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
                     pill.setVisibility(View.INVISIBLE);
                 }
             }
-            maleIcon.setImageTintList(ColorStateList.valueOf(draftSex == 1 ? maleStrong : maleSoft));
-            femaleIcon.setImageTintList(ColorStateList.valueOf(draftSex == 2 ? femaleStrong : femaleSoft));
+            maleIcon.setImageTintList(ColorStateList.valueOf(draftSex == 1 ? maleStrong : unselectedGray));
+            femaleIcon.setImageTintList(ColorStateList.valueOf(draftSex == 2 ? femaleStrong : unselectedGray));
         };
 
         container.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -559,9 +614,9 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
                     float f = (float) anim.getAnimatedValue();
                     pillDrawable.setAlpha(Math.round(255 * f));
                     if (nextSex == 1) {
-                        maleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(f, maleSoft, maleStrong)));
+                        maleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(f, unselectedGray, maleStrong)));
                     } else {
-                        femaleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(f, femaleSoft, femaleStrong)));
+                        femaleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(f, unselectedGray, femaleStrong)));
                     }
                 });
                 activeAnimator[0] = animator;
@@ -580,20 +635,12 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
                     int blendedFill = (int) argb.evaluate(f, startFill, targetFill);
                     pillDrawable.setColor(blendedFill);
                     pillDrawable.setAlpha(Math.round(minAlpha + (255 - minAlpha) * distFromMid));
-                    if (f <= 0.5f) {
-                        float halfProgress = f * 2f;
-                        if (prevSex == 1) {
-                            maleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(halfProgress, maleStrong, maleSoft)));
-                        } else {
-                            femaleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(halfProgress, femaleStrong, femaleSoft)));
-                        }
+                    if (nextSex == 1) {
+                        maleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(f, unselectedGray, maleStrong)));
+                        femaleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(f, femaleStrong, unselectedGray)));
                     } else {
-                        float halfProgress = (f - 0.5f) * 2f;
-                        if (nextSex == 1) {
-                            maleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(halfProgress, maleSoft, maleStrong)));
-                        } else {
-                            femaleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(halfProgress, femaleSoft, femaleStrong)));
-                        }
+                        femaleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(f, unselectedGray, femaleStrong)));
+                        maleIcon.setImageTintList(ColorStateList.valueOf((int) argb.evaluate(f, maleStrong, unselectedGray)));
                     }
                 });
                 activeAnimator[0] = animator;
@@ -660,12 +707,10 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
     private void chooseBirthday(TextView date) {
         LocalDate today = account.today();
         LocalDate selected = birthday == null || birthday.isAfter(today) ? today : birthday;
-        DatePickerDialog picker = new DatePickerDialog(requireContext(), (view, year, month, day) -> {
-            birthday = LocalDate.of(year, month + 1, day);
+        BirthDatePickerDialog.show(requireContext(), selected, today, picked -> {
+            birthday = picked;
             date.setText(dateLabel());
-        }, selected.getYear(), selected.getMonthValue() - 1, selected.getDayOfMonth());
-        picker.getDatePicker().setMaxDate(today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli());
-        picker.show();
+        });
     }
 
     private void displayPickedPhoto(Uri uri) {
@@ -792,12 +837,11 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
     }
 
     private void confirmRecordDeletion(AccountViewModel.Record record) {
-        new MaterialAlertDialogBuilder(requireContext())
-                .setMessage(getString(R.string.record_delete_confirm, record.exercise()))
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.delete, (dialog, button) ->
-                        account.deleteRecord(record.id(), () -> {}, this::error))
-                .show();
+        Ui.confirmDialog(requireContext(),
+                getString(R.string.record_delete_confirm, record.exercise()),
+                R.string.cancel, null,
+                R.string.delete, () ->
+                        account.deleteRecord(record.id(), () -> {}, this::error));
     }
 
     private record ParameterInputs(EditText name, EditText value) {}
@@ -812,9 +856,12 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         scroll.addView(form);
         AlertDialog modal = Ui.formDialog(scroll);
         modal.setOnDismissListener(ignored -> recordDialogOpen = false);
-        Ui.dialogHeader(form, record == null ? R.string.record_add : R.string.record_edit, modal::dismiss);
+        Ui.dialogHeader(form, R.drawable.ic_ui_trophy, R.color.ui_yellow_ink, R.color.ui_yellow_fill, 44,
+                record == null ? R.string.record_add : R.string.record_edit, modal::dismiss);
 
         EditText exercise = formField(form, R.string.record_exercise, record == null ? "" : record.exercise());
+        exercise.setHint(R.string.record_exercise_hint);
+        exercise.setHintTextColor(Ui.color(context, R.color.ui_hint));
         divider(form);
         TextView heading = Ui.text(context, getString(R.string.record_parameters), 15, R.color.ui_text, true);
         ViewCompat.setAccessibilityHeading(heading, true);
@@ -822,15 +869,22 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         LinearLayout rows = Ui.column(context);
         Ui.block(form, rows, 0);
         List<ParameterInputs> parameters = new ArrayList<>();
+        Runnable syncParametersUi = () -> {
+            heading.setVisibility(parameters.isEmpty() ? View.VISIBLE : View.GONE);
+            updateParameterHints(context, parameters);
+        };
         if (record != null) {
-            for (var param : record.parameters()) addParameter(rows, parameters, param.name(), param.value());
+            for (var param : record.parameters()) {
+                addParameter(rows, parameters, param.name(), param.value(), syncParametersUi);
+            }
         }
+        syncParametersUi.run();
         TextView formError = Ui.text(context, "", 14, R.color.ui_danger_text, false);
         formError.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         formError.setVisibility(View.GONE);
         Ui.block(form, Ui.button(context, R.string.record_add_parameter, R.drawable.ic_ui_add,
                 R.color.ui_card, R.color.ui_green, () -> {
-                    addParameter(rows, parameters, "", "");
+                    addParameter(rows, parameters, "", "", syncParametersUi);
                     formError.setVisibility(View.GONE);
                 }), 0);
         Ui.block(form, formError, 0);
@@ -899,7 +953,8 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         return field;
     }
 
-    private void addParameter(LinearLayout rows, List<ParameterInputs> inputs, String name, String value) {
+    private void addParameter(LinearLayout rows, List<ParameterInputs> inputs, String name, String value,
+                              Runnable onChanged) {
         Context context = rows.getContext();
         LinearLayout pair = Ui.row(context);
         pair.setGravity(Gravity.BOTTOM);
@@ -911,11 +966,29 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         Ui.weight(pair, key, 8);
         Ui.weight(pair, amount, 4);
         pair.addView(Ui.iconButton(context, R.drawable.ic_ui_delete, R.string.delete,
-                R.color.ui_muted, R.color.ui_card, () -> {
+                R.color.ui_rose, R.color.ui_card, () -> {
                     inputs.remove(parameter);
                     rows.removeView(pair);
+                    onChanged.run();
                 }));
         Ui.block(rows, pair, 8);
+        onChanged.run();
+    }
+
+    private static void updateParameterHints(Context context, List<ParameterInputs> inputs) {
+        int hintColor = Ui.color(context, R.color.ui_hint);
+        for (int i = 0; i < inputs.size(); i++) {
+            ParameterInputs parameter = inputs.get(i);
+            if (i == 0) {
+                parameter.name().setHint(R.string.record_parameter_name_hint);
+                parameter.name().setHintTextColor(hintColor);
+                parameter.value().setHint(R.string.record_parameter_value_hint);
+                parameter.value().setHintTextColor(hintColor);
+            } else {
+                parameter.name().setHint(null);
+                parameter.value().setHint(null);
+            }
+        }
     }
 
     private ImageView avatar(AccountViewModel.ProfileCard profile) {

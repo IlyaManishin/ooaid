@@ -61,6 +61,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
     private MaterialSwitch pushToggle;
     private boolean syncingSettings;
     private Uri photo;
+    private Uri sourcePhoto;
     private boolean removePhoto;
     private LocalDate birthday;
     private String draftName = "";
@@ -74,6 +75,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
 
     private void onPhotoPicked(Uri uri) {
         if (uri == null) return;
+        sourcePhoto = uri;
         account.validateAndLoadPhotoForCrop(uri,
                 bitmap -> AvatarCropDialog.show(requireContext(), bitmap, cropped -> {
                     photo = cropped;
@@ -164,85 +166,107 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         Runnable openSettings = () -> navigate(R.id.settings_screen);
         Ui.brand(content, null);
 
-        LinearLayout identity = Ui.row(context);
-        identity.setGravity(Gravity.TOP);
+        LinearLayout identity = Ui.column(context);
         Ui.pad(identity, 12, 12);
         Ui.paper(identity, R.color.ui_card, 18, R.color.ui_border);
+
+        LinearLayout topRow = Ui.row(context);
+        topRow.setGravity(Gravity.TOP);
 
         ImageView avatar = avatar(profile);
         var avatarParams = new LinearLayout.LayoutParams(dp(94), dp(104));
         avatarParams.setMarginEnd(dp(10));
         Ui.paper(avatar, R.color.ui_neutral, 14, 0);
-        identity.addView(avatar, avatarParams);
+        topRow.addView(avatar, avatarParams);
 
         LinearLayout details = Ui.column(context);
         String displayName = profile.name().isEmpty() ? getString(R.string.profile_default_name) : profile.name();
         TextView title = Ui.text(context, displayName, 23, R.color.ui_text, true);
         ViewCompat.setAccessibilityHeading(title, true);
-        Ui.block(details, title, 8);
+        title.setPaddingRelative(dp(8), 0, 0, 0);
+        var titleParams = new LinearLayout.LayoutParams(-1, -2);
+        titleParams.topMargin = dp(2);
+        details.addView(title, titleParams);
+
+        View topSpacer = new View(context);
+        details.addView(topSpacer, new LinearLayout.LayoutParams(0, 0, 1f));
+
         String gender = getString(R.string.profile_sex_value, sexOptions()[profile.sex()]);
         int sexIcon = profile.sex() == 1 ? R.drawable.ic_gender_male
                 : profile.sex() == 2 ? R.drawable.ic_gender_female : R.drawable.ic_gender_symbol;
-        profileDetail(details, sexIcon, gender, null);
+        profileBadgeRow(details, sexIcon, gender, 6);
         String age = getString(R.string.profile_age_value, profile.age() == null
                 ? getString(R.string.profile_unspecified) : Integer.toString(profile.age()));
-        profileDetail(details, R.drawable.ic_ui_calendar, age, null);
-        coachName = profileDetail(details, R.drawable.ic_tab_coach, getString(R.string.ui_profile_no_coach),
-                this::openCoachSelection);
-        Ui.weight(identity, details, 0);
+        profileBadgeRow(details, R.drawable.ic_ui_calendar, age, 0);
+
+        var detailsParams = new LinearLayout.LayoutParams(0, dp(104), 1f);
+        topRow.addView(details, detailsParams);
+        Ui.block(identity, topRow, 12);
+
+        coachName = profileCoachRow(identity, getString(R.string.ui_profile_no_coach), this::openCoachSelection);
         Ui.block(content, identity, 12);
 
         LinearLayout shortcuts = Ui.row(context);
         shortcuts.setGravity(Gravity.TOP);
         Ui.weight(shortcuts, profileShortcut(R.string.profile_records, R.string.ui_profile_records_hint,
-                R.drawable.ic_ui_trophy, R.color.ui_mint, R.color.ui_green, () -> navigate(R.id.records_screen)), 8);
+                R.drawable.ic_ui_trophy, R.color.ui_yellow_fill, R.color.ui_yellow_ink,
+                R.color.ui_yellow_ink, R.color.ui_yellow_ink, () -> navigate(R.id.records_screen)), 8);
         Ui.weight(shortcuts, profileShortcut(R.string.profile_settings, R.string.ui_profile_settings_hint,
-                R.drawable.ic_ui_settings, R.color.ui_neutral, R.color.ui_gray_action, openSettings), 0);
+                R.drawable.ic_ui_settings, R.color.ui_neutral, R.color.ui_gray_action,
+                R.color.ui_text, R.color.ui_muted, openSettings), 0);
         Ui.block(content, shortcuts, 12);
 
         LinearLayout edit = Ui.row(context);
         edit.setMinimumHeight(dp(52));
         Ui.pad(edit, 12, 8);
-        Ui.tap(edit, R.color.ui_lilac, 14, R.color.ui_border, openEditor);
-        edit.addView(Ui.icon(context, R.drawable.ic_ui_edit, R.color.ui_violet, 22));
-        TextView label = Ui.text(context, getString(R.string.profile_edit), 14, R.color.ui_violet, true);
+        Ui.tap(edit, R.color.ui_blue, 14, R.color.ui_border, openEditor);
+        edit.addView(Ui.icon(context, R.drawable.ic_ui_edit, R.color.ui_ocean, 22));
+        TextView label = Ui.text(context, getString(R.string.profile_edit), 14, R.color.ui_ocean, true);
         Ui.pad(label, 10, 0);
         Ui.weight(edit, label, 0);
-        edit.addView(Ui.icon(context, R.drawable.ic_ui_chevron, R.color.ui_violet, 20));
+        edit.addView(Ui.icon(context, R.drawable.ic_ui_chevron, R.color.ui_ocean, 20));
         Ui.block(content, edit, 0);
     }
 
-    private TextView profileDetail(LinearLayout parent, int icon, String label, Runnable open) {
+    private void profileBadgeRow(LinearLayout parent, int icon, String label, int bottomMarginDp) {
         Context context = parent.getContext();
         LinearLayout row = Ui.row(context);
-        row.setMinimumHeight(dp(48));
-        Ui.pad(row, 6, 4);
-        if (open != null) {
-            Ui.tap(row, R.color.ui_neutral, 10, 0, open);
-        } else {
-            Ui.paper(row, R.color.ui_neutral, 10, 0);
-        }
+        row.setMinimumHeight(dp(32));
+        row.setPaddingRelative(dp(8), dp(4), dp(10), dp(4));
+        Ui.paper(row, R.color.ui_neutral, 10, 0);
         row.addView(Ui.icon(context, icon, R.color.ui_muted, 18));
         TextView value = Ui.text(context, label, 13, R.color.ui_text, false);
         Ui.pad(value, 6, 0);
         Ui.weight(row, value, 0);
-        if (open != null) {
-            row.addView(Ui.icon(context, R.drawable.ic_ui_chevron, R.color.ui_muted, 16));
-        }
-        Ui.block(parent, row, 4);
+        Ui.block(parent, row, bottomMarginDp);
+    }
+
+    private TextView profileCoachRow(LinearLayout parent, String label, Runnable open) {
+        Context context = parent.getContext();
+        LinearLayout row = Ui.row(context);
+        row.setMinimumHeight(dp(44));
+        Ui.pad(row, 10, 6);
+        Ui.tap(row, R.color.ui_neutral, 12, 0, open);
+        row.addView(Ui.icon(context, R.drawable.ic_tab_coach, R.color.ui_muted, 18));
+        TextView value = Ui.text(context, label, 13, R.color.ui_text, false);
+        Ui.pad(value, 8, 0);
+        Ui.weight(row, value, 0);
+        row.addView(Ui.icon(context, R.drawable.ic_ui_chevron, R.color.ui_muted, 16));
+        Ui.block(parent, row, 0);
         return value;
     }
 
-    private LinearLayout profileShortcut(int title, int hint, int icon, int fill, int ink, Runnable action) {
+    private LinearLayout profileShortcut(int title, int hint, int icon, int fill, int ink,
+                                         int titleColor, int chevronColor, Runnable action) {
         Context context = requireContext();
         LinearLayout shortcut = Ui.column(context);
         Ui.pad(shortcut, 12, 12);
         Ui.tap(shortcut, fill, 16, R.color.ui_border, action);
         LinearLayout row = Ui.row(context);
         Ui.inline(row, Ui.icon(context, icon, ink, 22), 8);
-        TextView caption = Ui.text(context, getString(title), 15, R.color.ui_text, true);
+        TextView caption = Ui.text(context, getString(title), 15, titleColor, true);
         Ui.weight(row, caption, 4);
-        row.addView(Ui.icon(context, R.drawable.ic_ui_chevron, R.color.ui_muted, 16));
+        row.addView(Ui.icon(context, R.drawable.ic_ui_chevron, chevronColor, 16));
         Ui.block(shortcut, row, 6);
         shortcut.addView(Ui.text(context, getString(hint), 12, R.color.ui_muted, false));
         return shortcut;
@@ -276,7 +300,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         if (photo != null) displayPickedPhoto(photo);
 
         FrameLayout controlsSlot = new FrameLayout(context);
-        var controlsParams = new LinearLayout.LayoutParams(-2, dp(44));
+        var controlsParams = new LinearLayout.LayoutParams(-2, dp(48));
         controlsParams.gravity = Gravity.CENTER_HORIZONTAL;
 
         TextView tapHint = Ui.text(context, getString(R.string.profile_tap_avatar_hint), 13, R.color.ui_hint, false);
@@ -289,14 +313,14 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
 
         LinearLayout actionsRow = Ui.row(context);
         actionsRow.setGravity(Gravity.CENTER);
-        android.widget.ImageButton deleteBtn = avatarControlButton(context, R.drawable.ic_ui_delete,
-                R.string.profile_delete_photo, R.color.ui_rose, this::confirmDeletePhoto);
         android.widget.ImageButton cropBtn = avatarControlButton(context, R.drawable.ic_ui_crop,
-                R.string.profile_crop_photo_action, R.color.ui_muted, this::cropCurrentPhoto);
-        var deleteParams = new LinearLayout.LayoutParams(dp(40), dp(40));
-        deleteParams.setMarginEnd(dp(16));
-        actionsRow.addView(deleteBtn, deleteParams);
-        actionsRow.addView(cropBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
+                R.string.profile_crop_photo_action, R.color.ui_muted, R.color.ui_neutral, this::cropCurrentPhoto);
+        android.widget.ImageButton deleteBtn = avatarControlButton(context, R.drawable.ic_ui_delete,
+                R.string.profile_delete_photo, R.color.ui_rose, R.color.ui_pink, this::confirmDeletePhoto);
+        var cropParams = new LinearLayout.LayoutParams(dp(44), dp(44));
+        cropParams.setMarginEnd(dp(16));
+        actionsRow.addView(cropBtn, cropParams);
+        actionsRow.addView(deleteBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
         avatarActionsRow = actionsRow;
         controlsSlot.addView(actionsRow, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
@@ -419,6 +443,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
     private void resetProfileDraft() {
         profileDraftInitialized = false;
         photo = null;
+        sourcePhoto = null;
         removePhoto = false;
         initialProfile = null;
     }
@@ -465,20 +490,21 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
     }
 
     private android.widget.ImageButton avatarControlButton(Context context, int iconRes, int labelRes,
-                                                           int tintRes, Runnable action) {
+                                                           int tintRes, int fillRes, Runnable action) {
         android.widget.ImageButton btn = new android.widget.ImageButton(context);
         btn.setImageResource(iconRes);
         btn.setImageTintList(ColorStateList.valueOf(Ui.color(context, tintRes)));
         btn.setScaleType(ImageView.ScaleType.FIT_CENTER);
         btn.setContentDescription(getString(labelRes));
-        Ui.pad(btn, 11, 11);
-        Ui.tap(btn, 0, 20, 0, action);
+        Ui.pad(btn, 12, 12);
+        Ui.tap(btn, fillRes, 14, 0, action);
         return btn;
     }
 
     private void cropCurrentPhoto() {
-        if (photo != null) {
-            onPhotoPicked(photo);
+        Uri target = sourcePhoto != null ? sourcePhoto : photo;
+        if (target != null) {
+            onPhotoPicked(target);
             return;
         }
         if (initialProfile != null && initialProfile.avatar() != null && !removePhoto) {
@@ -497,6 +523,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
                 R.string.cancel, null,
                 R.string.delete, () -> {
                     photo = null;
+                    sourcePhoto = null;
                     removePhoto = true;
                     resetAvatarPlaceholder();
                     updatePhotoControls();
@@ -793,19 +820,29 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         addCoachBar();
         backAndTitle(R.string.record_title);
         if (records.isEmpty()) {
-            LinearLayout empty = Ui.column(context);
+            LinearLayout empty = Ui.row(context);
+            empty.setGravity(Gravity.CENTER_VERTICAL);
             Ui.pad(empty, 14, 14);
             Ui.paper(empty, R.color.ui_card, 16, R.color.ui_border);
-            empty.addView(Ui.badge(context, R.drawable.ic_ui_trophy, R.color.ui_green, R.color.ui_mint, 44));
+            var badgeParams = new LinearLayout.LayoutParams(dp(44), dp(44));
+            badgeParams.setMarginEnd(dp(12));
+            empty.addView(Ui.badge(context, R.drawable.ic_ui_trophy, R.color.ui_yellow_ink, R.color.ui_yellow_fill, 44),
+                    badgeParams);
             TextView hint = Ui.text(context, getString(R.string.ui_records_empty), 14, R.color.ui_muted, false);
-            Ui.pad(hint, 0, 8);
-            empty.addView(hint);
+            Ui.weight(empty, hint, 0);
             Ui.block(content, empty, 0);
         }
         for (var record : records) {
             LinearLayout card = Ui.row(context);
             Ui.pad(card, 14, 12);
             Ui.tap(card, R.color.ui_card, 16, R.color.ui_border, () -> editRecord(record));
+
+            var badgeParams = new LinearLayout.LayoutParams(dp(44), dp(44));
+            badgeParams.gravity = Gravity.TOP;
+            badgeParams.setMarginEnd(dp(12));
+            card.addView(Ui.badge(context, R.drawable.ic_ui_trophy, R.color.ui_yellow_ink, R.color.ui_yellow_fill, 44),
+                    badgeParams);
+
             LinearLayout copy = Ui.column(context);
             Ui.block(copy, Ui.text(context, record.exercise(), 17, R.color.ui_text, true), 3);
             List<String> parameters = new ArrayList<>();
@@ -824,16 +861,28 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
             dateLabel.setContentDescription(getString(R.string.record_date, formattedDate));
             date.addView(dateLabel);
             Ui.block(copy, date, 0);
-            Ui.weight(card, copy, 8);
-            card.addView(Ui.iconButton(context, R.drawable.ic_ui_delete, R.string.delete,
-                    R.color.ui_rose, R.color.ui_pink, () -> confirmRecordDeletion(record)));
+            var copyParams = new LinearLayout.LayoutParams(0, -2, 1f);
+            copyParams.gravity = Gravity.TOP;
+            copyParams.setMarginEnd(dp(8));
+            card.addView(copy, copyParams);
+
+            ImageView chevron = Ui.icon(context, R.drawable.ic_ui_chevron, R.color.ui_muted, 18);
+            var chevronParams = new LinearLayout.LayoutParams(dp(18), dp(18));
+            chevronParams.gravity = Gravity.CENTER_VERTICAL;
+            chevronParams.setMarginEnd(dp(6));
+            card.addView(chevron, chevronParams);
+
+            var deleteBtn = Ui.compactIconButton(context, R.drawable.ic_ui_delete, R.string.delete,
+                    R.color.ui_rose, R.color.ui_pink, () -> confirmRecordDeletion(record));
+            var deleteParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+            deleteParams.gravity = Gravity.CENTER_VERTICAL;
+            card.addView(deleteBtn, deleteParams);
+
             Ui.block(content, card, 8);
         }
         footer.setVisibility(View.VISIBLE);
-        MaterialButton add = Ui.button(context, R.string.record_add, R.drawable.ic_ui_add, R.color.ui_mint,
-                R.color.ui_green, () -> editRecord(null));
-        Ui.stroke(add, R.color.ui_green_border);
-        Ui.block(footer, add, 0);
+        Ui.block(footer, Ui.button(context, R.string.record_add, 0, R.color.ui_text,
+                R.color.ui_card, () -> editRecord(null)), 0);
     }
 
     private void confirmRecordDeletion(AccountViewModel.Record record) {
@@ -855,20 +904,71 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         ScrollView scroll = new ScrollView(context);
         scroll.addView(form);
         AlertDialog modal = Ui.formDialog(scroll);
-        modal.setOnDismissListener(ignored -> recordDialogOpen = false);
-        Ui.dialogHeader(form, R.drawable.ic_ui_trophy, R.color.ui_yellow_ink, R.color.ui_yellow_fill, 44,
-                record == null ? R.string.record_add : R.string.record_edit, modal::dismiss);
+        boolean[] reopening = {false};
+        modal.setOnDismissListener(ignored -> {
+            if (!reopening[0]) recordDialogOpen = false;
+        });
 
-        EditText exercise = formField(form, R.string.record_exercise, record == null ? "" : record.exercise());
+        List<ParameterInputs> parameters = new ArrayList<>();
+        EditText[] exerciseHolder = {null};
+        java.util.function.BooleanSupplier hasChanges = () -> {
+            String ex = value(exerciseHolder[0]);
+            if (record == null) {
+                if (!ex.trim().isEmpty()) return true;
+                for (var p : parameters) {
+                    if (!value(p.name()).trim().isEmpty() || !value(p.value()).trim().isEmpty()) return true;
+                }
+                return false;
+            }
+            if (!ex.equals(record.exercise())) return true;
+            if (parameters.size() != record.parameters().size()) return true;
+            for (int i = 0; i < parameters.size(); i++) {
+                var input = parameters.get(i);
+                var orig = record.parameters().get(i);
+                if (!value(input.name()).equals(orig.name()) || !value(input.value()).equals(orig.value())) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        Runnable attemptClose = () -> {
+            if (!hasChanges.getAsBoolean()) {
+                modal.dismiss();
+                return;
+            }
+            Ui.confirmDialog(context, getString(R.string.record_discard_confirm),
+                    R.string.record_discard_stay, null,
+                    R.string.record_discard_close, modal::dismiss);
+        };
+
+        modal.setOnCancelListener(ignored -> {
+            if (!hasChanges.getAsBoolean()) return;
+            reopening[0] = true;
+            Ui.confirmDialog(context, getString(R.string.record_discard_confirm),
+                    R.string.record_discard_stay, () -> {
+                        reopening[0] = false;
+                        Ui.showFormDialog(modal);
+                    },
+                    R.string.record_discard_close, () -> {
+                        reopening[0] = false;
+                        recordDialogOpen = false;
+                    });
+        });
+
+        Ui.dialogHeader(form, R.drawable.ic_ui_trophy, R.color.ui_yellow_ink, R.color.ui_yellow_fill, 44,
+                record == null ? R.string.record_add : R.string.record_edit, attemptClose);
+
+        EditText exercise = formField(form, R.string.record_exercise, record == null ? "" : record.exercise(), 40);
         exercise.setHint(R.string.record_exercise_hint);
         exercise.setHintTextColor(Ui.color(context, R.color.ui_hint));
+        exerciseHolder[0] = exercise;
         divider(form);
         TextView heading = Ui.text(context, getString(R.string.record_parameters), 15, R.color.ui_text, true);
         ViewCompat.setAccessibilityHeading(heading, true);
         Ui.block(form, heading, 8);
         LinearLayout rows = Ui.column(context);
         Ui.block(form, rows, 0);
-        List<ParameterInputs> parameters = new ArrayList<>();
         Runnable syncParametersUi = () -> {
             heading.setVisibility(parameters.isEmpty() ? View.VISIBLE : View.GONE);
             updateParameterHints(context, parameters);
@@ -877,6 +977,8 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
             for (var param : record.parameters()) {
                 addParameter(rows, parameters, param.name(), param.value(), syncParametersUi);
             }
+        } else {
+            addParameter(rows, parameters, "", "", syncParametersUi);
         }
         syncParametersUi.run();
         TextView formError = Ui.text(context, "", 14, R.color.ui_danger_text, false);
@@ -892,8 +994,8 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
 
         LinearLayout actions = Ui.row(context);
         Ui.weight(actions, Ui.button(context, R.string.cancel, 0, R.color.ui_lilac,
-                R.color.ui_text, modal::dismiss), 8);
-        MaterialButton save = Ui.button(context, R.string.save, 0, R.color.ui_mint, R.color.ui_green, () -> {});
+                R.color.ui_text, attemptClose), 8);
+        MaterialButton save = Ui.button(context, R.string.save, 0, R.color.ui_switch_track_on, R.color.ui_green, () -> {});
         save.setOnClickListener(view -> {
             formError.setVisibility(View.GONE);
             if (parameters.isEmpty()) {
@@ -929,14 +1031,15 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         parent.addView(line, params);
     }
 
-    private EditText formField(LinearLayout parent, int label, String initial) {
+    private EditText formField(LinearLayout parent, int label, String initial, int maxLength) {
         Context context = parent.getContext();
-        TextView caption = Ui.text(context, getString(label), 13, R.color.ui_muted, false);
+        TextView caption = Ui.text(context, getString(label), 13, R.color.ui_text, false);
         EditText field = new TextInputEditText(context);
         field.setId(View.generateViewId());
         caption.setLabelFor(field.getId());
         Ui.block(parent, caption, 4);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(maxLength)});
         field.setText(initial);
         field.setTextSize(15);
         field.setTextColor(Ui.color(context, R.color.ui_text));
@@ -960,13 +1063,13 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         pair.setGravity(Gravity.BOTTOM);
         LinearLayout key = Ui.column(context);
         LinearLayout amount = Ui.column(context);
-        var parameter = new ParameterInputs(formField(key, R.string.record_parameter_name, name),
-                formField(amount, R.string.record_parameter_value, value));
+        var parameter = new ParameterInputs(formField(key, R.string.record_parameter_name, name, 20),
+                formField(amount, R.string.record_parameter_value, value, 20));
         inputs.add(parameter);
         Ui.weight(pair, key, 8);
         Ui.weight(pair, amount, 4);
-        pair.addView(Ui.iconButton(context, R.drawable.ic_ui_delete, R.string.delete,
-                R.color.ui_rose, R.color.ui_card, () -> {
+        pair.addView(Ui.compactIconButton(context, R.drawable.ic_ui_delete, R.string.delete,
+                R.color.ui_rose, R.color.ui_pink, () -> {
                     inputs.remove(parameter);
                     rows.removeView(pair);
                     onChanged.run();

@@ -46,11 +46,19 @@ public final class CoachFragment extends Fragment {
                     if (!coach.id().equals(coachId)) continue;
                     showCoach(content, coach, index);
                     binding.screenFooter.setVisibility(View.VISIBLE);
-                    Ui.block(binding.screenFooter, Ui.button(requireContext(), R.string.coach_choose, 0,
-                            R.color.ui_text, R.color.ui_card, () -> {
-                                model.select(coach.id());
-                                NavHostFragment.findNavController(this).popBackStack();
-                            }), 0);
+                    if (coach.selected()) {
+                        Ui.block(binding.screenFooter, Ui.button(requireContext(), R.string.coach_unselect, 0,
+                                R.color.ui_pink, R.color.ui_rose, () -> {
+                                    model.setCoachEnabled(false);
+                                    NavHostFragment.findNavController(this).popBackStack();
+                                }), 0);
+                    } else {
+                        Ui.block(binding.screenFooter, Ui.button(requireContext(), R.string.coach_choose, 0,
+                                R.color.ui_text, R.color.ui_card, () -> {
+                                    model.select(coach.id());
+                                    NavHostFragment.findNavController(this).popBackStack();
+                                }), 0);
+                    }
                     break;
                 }
             }
@@ -73,16 +81,19 @@ public final class CoachFragment extends Fragment {
         ScreenHeader.addTo(parent, getString(R.string.coach_title),
                 () -> NavHostFragment.findNavController(this).popBackStack());
         LinearLayout profile = Ui.row(context);
+        profile.setGravity(Gravity.TOP);
         Ui.pad(profile, 14, 14);
         Ui.paper(profile, R.color.ui_card, 18, R.color.ui_border);
         profile.addView(CoachAvatar.create(context, coach, 122, ink(index), fill(index)));
         LinearLayout copy = Ui.column(context);
         Ui.pad(copy, 14, 0);
+        LinearLayout detailNameRow = Ui.row(context);
         TextView name = Ui.text(context, coach.name(), 23, R.color.ui_text, true);
         ViewCompat.setAccessibilityHeading(name, true);
-        Ui.block(copy, name, 3);
+        Ui.inline(detailNameRow, name, 8);
+        if (coach.selected()) addSelectedBadge(detailNameRow, coach);
+        Ui.block(copy, detailNameRow, 3);
         Ui.block(copy, Ui.text(context, getString(R.string.tab_coach), 15, R.color.ui_muted, false), 0);
-        if (coach.selected()) addSelectedBadge(copy, coach);
         Ui.weight(profile, copy, 0);
         Ui.block(parent, profile, 10);
 
@@ -115,9 +126,11 @@ public final class CoachFragment extends Fragment {
         row.addView(CoachAvatar.create(context, coach, 56, ink(index), fill(index)));
         LinearLayout copy = Ui.column(context);
         Ui.pad(copy, 10, 0);
-        copy.addView(Ui.text(context, coach.name(), 19, R.color.ui_text, true));
+        LinearLayout nameRow = Ui.row(context);
+        Ui.inline(nameRow, Ui.text(context, coach.name(), 19, R.color.ui_text, true), 8);
+        if (coach.selected()) addSelectedBadge(nameRow, coach);
+        copy.addView(nameRow);
         copy.addView(Ui.text(context, coach.character(), 14, ink(index), false));
-        if (coach.selected()) addSelectedBadge(copy, coach);
         Ui.weight(row, copy, 0);
         row.addView(Ui.icon(context, R.drawable.ic_ui_chevron, R.color.ui_muted, 21));
         return row;
@@ -131,7 +144,7 @@ public final class CoachFragment extends Fragment {
         Ui.paper(badge, R.color.ui_mint, 8, 0);
         var params = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.topMargin = Ui.dp(context, 4);
+        params.gravity = Gravity.CENTER_VERTICAL;
         parent.addView(badge, params);
     }
 

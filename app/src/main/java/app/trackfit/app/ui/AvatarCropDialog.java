@@ -30,7 +30,7 @@ final class AvatarCropDialog {
         LinearLayout body = Ui.column(context);
         Ui.pad(body, 16, 16);
 
-        TextView title = Ui.text(context, context.getString(R.string.profile_crop_photo), 18, R.color.ui_text, true);
+        TextView title = Ui.text(context, context.getString(R.string.profile_crop_photo), 19, R.color.ui_text, true);
         title.setGravity(Gravity.CENTER_HORIZONTAL);
         ViewCompat.setAccessibilityHeading(title, true);
         Ui.block(body, title, 12);

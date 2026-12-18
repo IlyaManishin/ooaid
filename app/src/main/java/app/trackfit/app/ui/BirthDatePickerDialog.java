@@ -41,7 +41,7 @@ final class BirthDatePickerDialog {
         LinearLayout header = Ui.column(context);
         header.setBackground(Ui.headerWavesBackground(context, R.color.ui_mint, R.color.ui_switch_track_on, 24));
         Ui.pad(header, 20, 16);
-        TextView yearHeader = Ui.text(context, Integer.toString(selected[0].getYear()), 16, R.color.ui_text, true);
+        TextView yearHeader = Ui.text(context, Integer.toString(selected[0].getYear()), 17, R.color.ui_text, true);
         Ui.block(header, yearHeader, 2);
         TextView dateHeader = Ui.text(context, formatHeaderDate(selected[0]), 26, R.color.ui_text, true);
         Ui.block(header, dateHeader, 0);
@@ -56,7 +56,7 @@ final class BirthDatePickerDialog {
         monthSelector.setGravity(Gravity.CENTER);
         monthSelector.setMinimumHeight(Ui.dp(context, 40));
         Ui.pad(monthSelector, 10, 4);
-        TextView monthLabel = Ui.text(context, "", 16, R.color.ui_text, true);
+        TextView monthLabel = Ui.text(context, "", 17, R.color.ui_text, true);
         monthSelector.addView(monthLabel);
         ImageView dropIcon = Ui.icon(context, R.drawable.ic_ui_dropdown, R.color.ui_text, 18);
         var dropParams = new LinearLayout.LayoutParams(Ui.dp(context, 18), Ui.dp(context, 18));
@@ -116,7 +116,7 @@ final class BirthDatePickerDialog {
 
         LinearLayout weekdaysRow = Ui.row(context);
         for (String day : weekdaysShort) {
-            TextView tv = Ui.text(context, day, 13, R.color.ui_muted, true);
+            TextView tv = Ui.text(context, day, 14, R.color.ui_muted, true);
             tv.setGravity(Gravity.CENTER);
             weekdaysRow.addView(tv, new LinearLayout.LayoutParams(0, Ui.dp(context, 32), 1f));
         }
@@ -130,7 +130,8 @@ final class BirthDatePickerDialog {
         for (int i = 0; i < 42; i++) {
             TextView cell = new TextView(context);
             cell.setGravity(Gravity.CENTER);
-            cell.setTextSize(14);
+            cell.setIncludeFontPadding(false);
+            cell.setTextSize(15);
             var params = new GridLayout.LayoutParams();
             params.width = 0;
             params.height = cellHeight;
@@ -199,7 +200,8 @@ final class BirthDatePickerDialog {
                     TextView yv = new TextView(context);
                     yv.setText(Integer.toString(yearVal));
                     yv.setGravity(Gravity.CENTER);
-                    yv.setTextSize(18);
+                    yv.setIncludeFontPadding(false);
+                    yv.setTextSize(19);
                     yv.setTypeface(Typeface.DEFAULT, isCurrent ? Typeface.BOLD : Typeface.NORMAL);
                     yv.setTextColor(Ui.color(context, isCurrent ? R.color.ui_green : R.color.ui_text));
                     if (isCurrent) {

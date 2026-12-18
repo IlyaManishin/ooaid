@@ -67,7 +67,7 @@ final class AutoStartTimePickerDialog {
         Ui.pad(manualContainer, 22, 8);
         manualContainer.setVisibility(View.GONE);
         Ui.block(manualContainer, Ui.text(context, context.getString(R.string.time_picker_enter_time),
-                16, R.color.ui_text, false), 16);
+                17, R.color.ui_text, false), 16);
 
         LinearLayout inputsRow = Ui.row(context);
         inputsRow.setGravity(Gravity.CENTER);
@@ -75,7 +75,7 @@ final class AutoStartTimePickerDialog {
         EditText hourInput = manualNumberField(context, R.string.time_picker_hours_label);
         EditText minuteInput = manualNumberField(context, R.string.time_picker_minutes_label);
         TextView errorLabel = Ui.text(context, context.getString(R.string.time_picker_invalid),
-                13, R.color.ui_danger_text, false);
+                14, R.color.ui_danger_text, false);
         errorLabel.setGravity(Gravity.CENTER_HORIZONTAL);
         errorLabel.setVisibility(View.GONE);
 
@@ -110,7 +110,7 @@ final class AutoStartTimePickerDialog {
         View spacer = new View(context);
         footer.addView(spacer, new LinearLayout.LayoutParams(0, 0, 1f));
 
-        TextView cancelBtn = Ui.text(context, context.getString(R.string.cancel), 15, R.color.ui_green, true);
+        TextView cancelBtn = Ui.text(context, context.getString(R.string.cancel), 16, R.color.ui_green, true);
         cancelBtn.setGravity(Gravity.CENTER);
         cancelBtn.setMinimumHeight(Ui.dp(context, 44));
         Ui.pad(cancelBtn, 16, 8);
@@ -236,7 +236,7 @@ final class AutoStartTimePickerDialog {
         var lineParams = new LinearLayout.LayoutParams(Ui.dp(context, 78), Ui.dp(context, 2));
         lineParams.bottomMargin = Ui.dp(context, 6);
         col.addView(underline, lineParams);
-        TextView unit = Ui.text(context, context.getString(unitRes), 14, R.color.ui_muted, false);
+        TextView unit = Ui.text(context, context.getString(unitRes), 15, R.color.ui_muted, false);
         col.addView(unit);
         return col;
     }
@@ -327,8 +327,8 @@ final class AutoStartTimePickerDialog {
             canvas.drawCircle(sx, sy, selectorR, selectorPaint);
 
             if (minuteMode) {
-                textPaint.setTextSize(Ui.dp(getContext(), 15));
-                selectedTextPaint.setTextSize(Ui.dp(getContext(), 15));
+                textPaint.setTextSize(Ui.dp(getContext(), 16));
+                selectedTextPaint.setTextSize(Ui.dp(getContext(), 16));
                 for (int i = 0; i < 12; i++) {
                     int m = i * 5;
                     double a = Math.toRadians(i * 30f - 90f);
@@ -343,8 +343,8 @@ final class AutoStartTimePickerDialog {
                     canvas.drawCircle(sx, sy, Ui.dp(getContext(), 3), dot);
                 }
             } else {
-                textPaint.setTextSize(Ui.dp(getContext(), 16));
-                selectedTextPaint.setTextSize(Ui.dp(getContext(), 16));
+                textPaint.setTextSize(Ui.dp(getContext(), 17));
+                selectedTextPaint.setTextSize(Ui.dp(getContext(), 17));
                 for (int i = 0; i < 12; i++) {
                     int h = (i == 0) ? 12 : i;
                     double a = Math.toRadians(i * 30f - 90f);
@@ -353,8 +353,8 @@ final class AutoStartTimePickerDialog {
                     Paint p = (h == selectedVal) ? selectedTextPaint : textPaint;
                     drawCenteredText(canvas, Integer.toString(h), tx, ty, p);
                 }
-                textPaint.setTextSize(Ui.dp(getContext(), 13));
-                selectedTextPaint.setTextSize(Ui.dp(getContext(), 13));
+                textPaint.setTextSize(Ui.dp(getContext(), 14));
+                selectedTextPaint.setTextSize(Ui.dp(getContext(), 14));
                 for (int i = 0; i < 12; i++) {
                     int h = (i == 0) ? 0 : i + 12;
                     double a = Math.toRadians(i * 30f - 90f);

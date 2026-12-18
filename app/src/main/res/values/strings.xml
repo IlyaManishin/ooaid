@@ -161,8 +161,6 @@
     <string name="ui_exercise_balance">Устойчивость и контроль</string>
     <string name="ui_exercise_stretch">Растяжка и мобильность</string>
     <string name="ui_exercise_cardio">Выносливость и активность</string>
-    <string name="ui_profile_records_hint">Ваши лучшие результаты</string>
-    <string name="ui_profile_settings_hint">Параметры приложения</string>
     <string name="ui_profile_no_coach">Тренер не выбран</string>
     <string name="ui_records_empty">Добавьте свой первый рекорд, чтобы отслеживать результаты.</string>
     <string name="profile_name_too_long">Имя должно содержать не более %1$d символов.</string>

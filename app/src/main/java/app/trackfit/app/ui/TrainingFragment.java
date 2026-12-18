@@ -172,7 +172,7 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         } else {
             addHomeCoachBar(panel);
             LinearLayout header = Ui.row(requireContext());
-            TextView title = Ui.text(requireContext(), home.program(), 25, R.color.ui_text, true);
+            TextView title = Ui.text(requireContext(), home.program(), 24, R.color.ui_text, true);
             ViewCompat.setAccessibilityHeading(title, true);
             Ui.weight(header, title, 12);
             header.addView(Ui.button(requireContext(), R.string.program_stop, 0, R.color.ui_mint,

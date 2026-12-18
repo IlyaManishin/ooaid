@@ -103,7 +103,7 @@ final class Ui {
     }
 
     static void heading(LinearLayout parent, CharSequence value) {
-        TextView title = text(parent.getContext(), value, 25, R.color.ui_text, true);
+        TextView title = text(parent.getContext(), value, 24, R.color.ui_text, true);
         ViewCompat.setAccessibilityHeading(title, true);
         block(parent, title, 8);
     }
@@ -230,7 +230,7 @@ final class Ui {
         ImageView logo = icon(context, R.drawable.ic_ui_strength, R.color.ui_green, 28);
         logo.setRotation(-12);
         inline(header, logo, 9);
-        TextView titleView = text(context, title, 26, R.color.ui_text, true);
+        TextView titleView = text(context, title, 24, R.color.ui_text, true);
         titleView.setGravity(Gravity.CENTER_VERTICAL);
         weight(header, titleView, 8);
         if (settings != null) {

@@ -180,8 +180,10 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         topRow.addView(avatar, avatarParams);
 
         LinearLayout details = Ui.column(context);
-        String displayName = profile.name().isEmpty() ? getString(R.string.profile_default_name) : profile.name();
-        TextView title = Ui.text(context, displayName, 24, R.color.ui_text, true);
+        boolean hasName = !profile.name().isEmpty();
+        String displayName = hasName ? profile.name() : getString(R.string.profile_default_name);
+        TextView title = Ui.text(context, displayName, hasName ? 20 : 17,
+                hasName ? R.color.ui_text : R.color.ui_muted, hasName);
         ViewCompat.setAccessibilityHeading(title, true);
         title.setPaddingRelative(dp(8), 0, 0, 0);
         var titleParams = new LinearLayout.LayoutParams(-1, -2);

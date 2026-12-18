@@ -34,7 +34,7 @@ public final class CoachFragment extends Fragment {
             content.removeAllViews();
             binding.screenFooter.removeAllViews();
             if (coachId == null) {
-                Ui.heading(content, getString(R.string.coach_title));
+                Ui.brand(content, getString(R.string.coach_title), null);
                 Ui.block(content, Ui.text(requireContext(), getString(R.string.coach_subtitle),
                         15, R.color.ui_muted, false), 16);
                 for (int index = 0; index < state.cards().size(); index++) {

@@ -69,6 +69,15 @@ public final class ProgramDraft {
         return updateExercises(dayIndex, exercises -> exercises.remove(exerciseIndex));
     }
 
+    public ProgramDraft moveExercise(int dayIndex, int from, int to) {
+        return updateExercises(dayIndex, exercises -> {
+            if (to < 0 || to >= exercises.size()) {
+                throw new IndexOutOfBoundsException(Integer.toString(to));
+            }
+            exercises.add(to, exercises.remove(from));
+        });
+    }
+
     public ProgramDraft editExercise(int dayIndex, int exerciseIndex, Exercise replacement) {
         return updateExercises(dayIndex, exercises -> {
             Exercise original = exercises.get(exerciseIndex);

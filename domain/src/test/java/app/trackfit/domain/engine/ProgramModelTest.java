@@ -70,6 +70,11 @@ public class ProgramModelTest {
         assertEquals(LocalTime.NOON, work.autoStart());
         assertEquals(List.of(), codes(edited.snapshot()));
         assertEquals(List.of(run), ((CycleDay.Work) edited.removeExercise(0, 0).snapshot().days().get(0)).exercises());
+        assertEquals(List.of(run, renamed),
+                ((CycleDay.Work) edited.moveExercise(0, 1, 0).snapshot().days().get(0)).exercises());
+        assertEquals(List.of(renamed, run), ((CycleDay.Work) edited.snapshot().days().get(0)).exercises());
+        assertThrows(IndexOutOfBoundsException.class, () -> edited.moveExercise(0, 0, -1));
+        assertThrows(IndexOutOfBoundsException.class, () -> edited.moveExercise(0, 0, 2));
         assertThrows(IllegalArgumentException.class, () -> edited.editExercise(0, 0, run));
         assertThrows(IllegalArgumentException.class, () -> edited.editExercise(0, 0,
                 new Exercise.Strength(movement, "Press", null, 1, 1, null, null)));

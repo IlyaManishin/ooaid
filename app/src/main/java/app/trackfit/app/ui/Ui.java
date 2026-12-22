@@ -167,6 +167,10 @@ final class Ui {
         return button;
     }
 
+    static MaterialButton primaryActionButton(Context context, int label, Runnable action) {
+        return button(context, label, 0, R.color.ui_text, R.color.ui_card, action);
+    }
+
     static MaterialButton outlinedButton(Context context, int label, int icon, int fill, int ink, int stroke,
                                          Runnable action) {
         MaterialButton button = button(context, label, icon, fill, ink, action);
@@ -234,8 +238,10 @@ final class Ui {
         titleView.setGravity(Gravity.CENTER_VERTICAL);
         weight(header, titleView, 8);
         if (settings != null) {
-            header.addView(iconButton(context, R.drawable.ic_ui_settings, R.string.profile_settings,
-                    R.color.ui_text, R.color.ui_card, settings));
+            ImageButton settingsButton = iconButton(context, R.drawable.ic_ui_settings, R.string.profile_settings,
+                    R.color.ui_text, R.color.ui_card, settings);
+            tap(settingsButton, R.color.ui_card, 14, R.color.ui_border, settings);
+            header.addView(settingsButton);
         }
         block(parent, header, 12);
     }

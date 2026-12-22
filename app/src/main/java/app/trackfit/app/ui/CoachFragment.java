@@ -47,14 +47,14 @@ public final class CoachFragment extends Fragment {
                     showCoach(content, coach, index);
                     binding.screenFooter.setVisibility(View.VISIBLE);
                     if (coach.selected()) {
-                        Ui.block(binding.screenFooter, Ui.button(requireContext(), R.string.coach_unselect, 0,
-                                R.color.ui_pink, R.color.ui_rose, () -> {
+                        Ui.block(binding.screenFooter, Ui.primaryActionButton(requireContext(), R.string.coach_unselect,
+                                () -> {
                                     model.setCoachEnabled(false);
                                     NavHostFragment.findNavController(this).popBackStack();
                                 }), 0);
                     } else {
-                        Ui.block(binding.screenFooter, Ui.button(requireContext(), R.string.coach_choose, 0,
-                                R.color.ui_text, R.color.ui_card, () -> {
+                        Ui.block(binding.screenFooter, Ui.primaryActionButton(requireContext(), R.string.coach_choose,
+                                () -> {
                                     model.select(coach.id());
                                     NavHostFragment.findNavController(this).popBackStack();
                                 }), 0);

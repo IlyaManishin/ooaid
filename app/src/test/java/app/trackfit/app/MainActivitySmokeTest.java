@@ -89,10 +89,10 @@ public class MainActivitySmokeTest {
             MainActivity activity = controller.get();
             click(activity, activity.getString(R.string.programs_title));
             click(activity, activity.getString(R.string.programs_add));
-            waitFor(activity, activity.getString(R.string.program_add_work));
+            waitFor(activity, activity.getString(R.string.program_add_work_short));
             inputs(activity.findViewById(R.id.nav_host)).get(0).setText("Cycle check");
-            click(activity, activity.getString(R.string.program_add_work));
-            waitFor(activity, activity.getString(R.string.day_settings));
+            click(activity, activity.getString(R.string.program_add_work_short));
+            waitFor(activity, activity.getString(R.string.day_new_title));
             inputs(activity.findViewById(R.id.nav_host)).get(1).setText("30");
             click(activity, activity.getString(R.string.exercise_add));
             clickDialog(activity.getString(R.string.exercise_strength));

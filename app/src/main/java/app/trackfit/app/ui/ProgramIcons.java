@@ -66,12 +66,60 @@ final class ProgramIcons {
         return styles;
     }
 
+    List<Style> dayStyles(List<app.trackfit.app.presentation.TrainingViewModel.DayCard> days) {
+        var styles = new ArrayList<Style>(days.size());
+        var changes = preferences.edit();
+        int previousColor = -1;
+        for (int i = 0; i < days.size(); i++) {
+            var day = days.get(i);
+            String key = "day." + day.id();
+            String shape;
+            if (!day.work()) {
+                shape = "REST";
+            } else {
+                shape = preferences.getString(key + ".shape", "");
+                if (!day.exerciseSignature().equals(preferences.getString(key + ".exercises", ""))
+                        || (!day.leadingTypes().isEmpty() && !day.leadingTypes().contains(shape))) {
+                    var candidates = day.leadingTypes();
+                    shape = candidates.isEmpty() ? "STRENGTH" : candidates.get(random.nextInt(candidates.size()));
+                    changes.putString(key + ".shape", shape).putString(key + ".exercises", day.exerciseSignature());
+                }
+            }
+            int color = preferences.getInt(key + ".color", -1);
+            if (color < 0 || color >= PALETTE.size() || color == previousColor) {
+                int nextColor = i + 1 == days.size() ? -1
+                        : preferences.getInt("day." + days.get(i + 1).id() + ".color", -1);
+                var available = new ArrayList<Integer>();
+                for (int candidate = 0; candidate < PALETTE.size(); candidate++) {
+                    if (candidate != previousColor && candidate != nextColor) available.add(candidate);
+                }
+                color = available.get(random.nextInt(available.size()));
+                changes.putInt(key + ".color", color);
+            }
+            previousColor = color;
+            Accent accent = PALETTE.get(color);
+            styles.add(new Style(icon(shape), accent.fill(), accent.ink()));
+        }
+        changes.apply();
+        return styles;
+    }
+
+    static Style exerciseStyle(String typeKey) {
+        return switch (typeKey) {
+            case "BALANCE" -> new Style(R.drawable.ic_ui_balance, R.color.ui_lilac, R.color.ui_violet);
+            case "STRETCH" -> new Style(R.drawable.ic_ui_stretch, R.color.ui_pink, R.color.ui_rose);
+            case "CARDIO" -> new Style(R.drawable.ic_ui_cardio, R.color.ui_blue, R.color.ui_ocean);
+            default -> new Style(R.drawable.ic_ui_strength, R.color.ui_mint, R.color.ui_green);
+        };
+    }
+
     void remove(String id) {
         preferences.edit().remove(id + ".shape").remove(id + ".exercises").remove(id + ".color").apply();
     }
 
     private static int icon(String type) {
         return switch (type) {
+            case "REST" -> R.drawable.ic_rest_day_bed;
             case "BALANCE" -> R.drawable.ic_ui_balance;
             case "CARDIO" -> R.drawable.ic_ui_cardio;
             case "STRETCH" -> R.drawable.ic_ui_stretch;

@@ -1038,27 +1038,45 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
     }
 
     private EditText formField(LinearLayout parent, int label, String initial, int maxLength) {
+        return formField(parent, label, initial, maxLength, getString(R.string.record_exercise_too_long, maxLength));
+    }
+
+    private EditText formField(LinearLayout parent, int label, String initial, int maxLength, String warningText) {
         Context context = parent.getContext();
         TextView caption = Ui.text(context, getString(label), 14, R.color.ui_text, false);
+        LinearLayout box = Ui.row(context);
+        box.setMinimumHeight(dp(48));
+        StateListDrawable background = new StateListDrawable();
+        background.addState(new int[]{android.R.attr.state_focused},
+                Ui.surface(context, R.color.ui_neutral, 10, R.color.ui_green_border));
+        background.addState(new int[]{}, Ui.surface(context, R.color.ui_neutral, 10, R.color.ui_border));
+        box.setBackground(background);
+
         EditText field = new TextInputEditText(context);
         field.setId(View.generateViewId());
         caption.setLabelFor(field.getId());
         Ui.block(parent, caption, 4);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(maxLength)});
         field.setText(initial);
         field.setTextSize(16);
         field.setTextColor(Ui.color(context, R.color.ui_text));
         field.setMinHeight(dp(48));
         field.setSelectAllOnFocus(true);
-        StateListDrawable background = new StateListDrawable();
-        background.addState(new int[]{android.R.attr.state_focused},
-                Ui.surface(context, R.color.ui_neutral, 10, R.color.ui_green_border));
-        background.addState(new int[]{}, Ui.surface(context, R.color.ui_neutral, 10, R.color.ui_border));
-        field.setBackground(background);
+        field.setBackground(null);
         field.setBackgroundTintList(null);
         Ui.pad(field, 10, 8);
-        Ui.block(parent, field, 0);
+        Ui.weight(box, field, 0);
+
+        TextView alertBadge = Ui.warningBadge(context);
+        var badgeParams = new LinearLayout.LayoutParams(dp(22), dp(22));
+        badgeParams.setMarginEnd(dp(10));
+        box.addView(alertBadge, badgeParams);
+
+        Ui.block(parent, box, 0);
+        LinearLayout bubble = Ui.warningBubble(context, warningText);
+        bubble.setVisibility(View.GONE);
+        Ui.block(parent, bubble, 0);
+        Ui.attachLengthWarning(field, maxLength, alertBadge, bubble, null);
         return field;
     }
 
@@ -1069,8 +1087,11 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         pair.setGravity(Gravity.BOTTOM);
         LinearLayout key = Ui.column(context);
         LinearLayout amount = Ui.column(context);
-        var parameter = new ParameterInputs(formField(key, R.string.record_parameter_name, name, 20),
-                formField(amount, R.string.record_parameter_value, value, 20));
+        var parameter = new ParameterInputs(
+                formField(key, R.string.record_parameter_name, name, 20,
+                        getString(R.string.record_parameter_too_long, 20)),
+                formField(amount, R.string.record_parameter_value, value, 20,
+                        getString(R.string.record_parameter_too_long, 20)));
         inputs.add(parameter);
         Ui.weight(pair, key, 8);
         Ui.weight(pair, amount, 4);

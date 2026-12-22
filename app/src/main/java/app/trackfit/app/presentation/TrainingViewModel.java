@@ -65,7 +65,7 @@ public final class TrainingViewModel extends ViewModel {
 
     public record CalendarCard(String date, String day, CalendarStatus marker) {}
     public record HomeState(String program, List<CalendarCard> calendar, Mode mode, DayCard day,
-                            String status, int checked, Instant deadline) {}
+                            String status, CalendarStatus statusMarker, int checked, Instant deadline) {}
     public record ExerciseCard(String id, String name, String type, String typeKey, String parameters, String note,
                                boolean checked) {}
     public record DayCard(String id, String name, boolean work, int minutes, LocalTime autoStart,
@@ -140,7 +140,8 @@ public final class TrainingViewModel extends ViewModel {
 
     public HomeState home() {
         var run = state.run();
-        if (run == null) return new HomeState("", java.util.Collections.emptyList(), Mode.NO_PROGRAM, null, "", 0, null);
+        if (run == null) return new HomeState("", java.util.Collections.emptyList(), Mode.NO_PROGRAM, null, "",
+                null, 0, null);
         LocalDate today = time.now().atZone(time.zone()).toLocalDate();
         DaySlot current = null;
         List<CalendarCard> calendar = new ArrayList<>();
@@ -153,11 +154,12 @@ public final class TrainingViewModel extends ViewModel {
             if (today.equals(slot.date())) current = slot;
         }
         if (current == null) {
-            return new HomeState(run.program().name(), calendar, Mode.WAITING, null, "", 0, null);
+            return new HomeState(run.program().name(), calendar, Mode.WAITING, null, "", null, 0, null);
         }
         CycleDay day = run.program().days().get(current.dayIndex());
         WorkState work = current.work();
-        if (work == null) return new HomeState(run.program().name(), calendar, Mode.REST, day(day, null), "", 0, null);
+        if (work == null) return new HomeState(run.program().name(), calendar, Mode.REST, day(day, null), "",
+                CalendarStatus.REST, 0, null);
         Session session = null;
         Mode mode = Mode.READY;
         if (work instanceof WorkState.Running running) {
@@ -167,8 +169,9 @@ public final class TrainingViewModel extends ViewModel {
             mode = Mode.CLOSED;
             session = closed.session();
         }
+        CalendarStatus statusMarker = calendarStatus(work.status());
         return new HomeState(run.program().name(), calendar, mode, day(day, session),
-                text(statusLabel(work.status())), session == null ? 0 : session.checked().size(),
+                text(statusMarker.label()), statusMarker, session == null ? 0 : session.checked().size(),
                 session == null ? null : session.deadlineAt());
     }
 
@@ -297,6 +300,9 @@ public final class TrainingViewModel extends ViewModel {
         if (work.name().codePoints().allMatch(Character::isWhitespace)) {
             return text(R.string.error_day_name);
         }
+        if (work.name().codePointCount(0, work.name().length()) > MAX_PROGRAM_NAME_LENGTH) {
+            return text(R.string.day_name_too_long, MAX_PROGRAM_NAME_LENGTH);
+        }
         if (work.durationMinutes() < 1) {
             return text(R.string.error_day_duration);
         }
@@ -309,6 +315,10 @@ public final class TrainingViewModel extends ViewModel {
             }
         }
         return null;
+    }
+
+    public boolean canSaveProgram() {
+        return draft != null && ProgramValidator.validateForSave(draft.snapshot()).isEmpty();
     }
 
     public boolean canSaveDay(int dayIndex) {
@@ -597,6 +607,9 @@ public final class TrainingViewModel extends ViewModel {
             var issue = failure.issues().get(0);
             if (issue.code() == ProgramValidator.Code.PROGRAM_NAME_TOO_LONG) {
                 return text(R.string.program_name_too_long, MAX_PROGRAM_NAME_LENGTH);
+            }
+            if (issue.code() == ProgramValidator.Code.DAY_NAME_TOO_LONG) {
+                return text(R.string.day_name_too_long, MAX_PROGRAM_NAME_LENGTH);
             }
             int message = switch (issue.code()) {
                 case PROGRAM_NAME -> R.string.error_program_name;

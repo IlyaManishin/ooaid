@@ -111,7 +111,7 @@
     <string name="notif_daily_reminder">Сегодня тренировочный день. Начните занятие, когда будете готовы.</string>
     <string name="notif_autostart_late">Ты опаздываешь? Я подожду!</string>
     <string name="coach_title">Выбор тренера</string>
-    <string name="coach_subtitle">У каждого из них свой стиль и своя мотивация</string>
+    <string name="coach_subtitle">У каждого свой характер и стиль общения</string>
     <string name="coach_selected_badge">Выбран</string>
     <string name="coach_selected">%1$s · Выбран</string>
     <string name="coach_character">Характер</string>
@@ -185,7 +185,7 @@
     <string name="profile_crop_photo_action">Обрезать фото</string>
     <string name="profile_clear_date_confirm">Очистить дату рождения?</string>
     <string name="profile_clear_date_action">Очистить</string>
-    <string name="record_exercise_hint">Ваше упражнение</string>
+    <string name="record_exercise_hint">Введите название упражнения</string>
     <string name="record_parameter_name_hint">Вес</string>
     <string name="record_parameter_value_hint">100 кг</string>
     <string name="record_discard_confirm">Закрыть без сохранения изменений?</string>
@@ -238,10 +238,17 @@
     <string name="rest_delete_confirm">Удалить день отдыха?</string>
     <string name="day_new_title">Новая тренировка</string>
     <string name="day_editor_title">Редактор тренировки</string>
-    <string name="day_duration_hint">Например, 45</string>
+    <string name="day_duration_hint">Введите длительность тренировки</string>
     <string name="day_autostart_label">Автостарт</string>
     <string name="exercise_delete_confirm">Удалить упражнение «%1$s»?</string>
     <string name="unsaved_incomplete_message">Данные заполнены не полностью. Выйти без сохранения?</string>
-    <string name="unsaved_exit_without_save">Выйти без сохранения</string>
+    <string name="unsaved_exit_without_save">Выйти</string>
     <string name="unsaved_stay">Остаться</string>
+    <string name="program_schedule_title">Расписание программы</string>
+    <string name="day_summary_today">%1$d упр. • %2$d мин</string>
+    <string name="programs_active_badge">Активна</string>
+    <string name="day_name_hint">Введите название тренировки</string>
+    <string name="day_name_too_long">Название тренировки должно содержать не более %1$d символов.</string>
+    <string name="record_exercise_too_long">Название должно содержать не более %1$d символов.</string>
+    <string name="record_parameter_too_long">Поле должно содержать не более %1$d символов.</string>
 </resources>

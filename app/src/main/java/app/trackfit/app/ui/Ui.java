@@ -97,6 +97,7 @@ final class Ui {
         view.setText(value);
         view.setTextSize(size);
         view.setTextColor(color(context, ink));
+        view.setIncludeFontPadding(false);
         if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         return view;
     }
@@ -147,7 +148,9 @@ final class Ui {
                 new int[] {color(context, R.color.ui_muted), color(context, ink)});
         button.setText(label);
         button.setTextColor(tint);
-        button.setTextSize(14);
+        button.setTextSize(15);
+        button.setIncludeFontPadding(false);
+        button.setGravity(Gravity.CENTER);
         button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         button.setMinHeight(dp(context, 48));
         button.setInsetTop(0);
@@ -162,6 +165,10 @@ final class Ui {
         }
         button.setOnClickListener(view -> action.run());
         return button;
+    }
+
+    static MaterialButton primaryActionButton(Context context, int label, Runnable action) {
+        return button(context, label, 0, R.color.ui_text, R.color.ui_card, action);
     }
 
     static MaterialButton outlinedButton(Context context, int label, int icon, int fill, int ink, int stroke,
@@ -196,7 +203,7 @@ final class Ui {
         EditText field = new TextInputEditText(context);
         field.setId(View.generateViewId());
         if (label != null) {
-            TextView caption = text(context, label, 13, R.color.ui_muted, false);
+            TextView caption = text(context, label, 14, R.color.ui_muted, false);
             caption.setLabelFor(field.getId());
             block(parent, caption, 4);
         }
@@ -206,7 +213,7 @@ final class Ui {
             field.setHintTextColor(color(context, R.color.ui_hint));
         }
         field.setText(initial);
-        field.setTextSize(15);
+        field.setTextSize(16);
         field.setTextColor(color(context, R.color.ui_text));
         field.setMinHeight(dp(context, 48));
         StateListDrawable background = new StateListDrawable();
@@ -220,24 +227,28 @@ final class Ui {
         return field;
     }
 
-    static void brand(LinearLayout parent, Runnable settings) {
+    static void brand(LinearLayout parent, CharSequence title, Runnable settings) {
         Context context = parent.getContext();
         LinearLayout header = row(context);
         header.setMinimumHeight(dp(context, 48));
         ImageView logo = icon(context, R.drawable.ic_ui_strength, R.color.ui_green, 28);
         logo.setRotation(-12);
         inline(header, logo, 9);
-        weight(header, text(context, context.getText(R.string.app_name), 26, R.color.ui_text, true), 8);
+        TextView titleView = text(context, title, 24, R.color.ui_text, true);
+        titleView.setGravity(Gravity.CENTER_VERTICAL);
+        weight(header, titleView, 8);
         if (settings != null) {
-            header.addView(iconButton(context, R.drawable.ic_ui_settings, R.string.profile_settings,
-                    R.color.ui_text, R.color.ui_card, settings));
+            ImageButton settingsButton = iconButton(context, R.drawable.ic_ui_settings, R.string.profile_settings,
+                    R.color.ui_text, R.color.ui_card, settings);
+            tap(settingsButton, R.color.ui_card, 14, R.color.ui_border, settings);
+            header.addView(settingsButton);
         }
         block(parent, header, 12);
     }
 
     static android.widget.FrameLayout notchedContainer(LinearLayout parent, int labelRes, int radiusDp, View child, int gap) {
         Context context = parent.getContext();
-        TextView label = text(context, context.getText(labelRes), 12, R.color.ui_muted, false);
+        TextView label = text(context, context.getText(labelRes), 13, R.color.ui_muted, false);
         int padX = dp(context, 6);
         int startMargin = dp(context, 14);
         int topOffset = dp(context, 10);
@@ -300,7 +311,7 @@ final class Ui {
                                      int positiveLabel, Runnable onPositive) {
         LinearLayout body = column(context);
         pad(body, 22, 22);
-        TextView textView = text(context, message, 18, R.color.ui_text, false);
+        TextView textView = text(context, message, 19, R.color.ui_text, false);
         textView.setLineSpacing(0f, 1.2f);
         block(body, textView, 22);
 
@@ -428,7 +439,7 @@ final class Ui {
         Context context = parent.getContext();
         LinearLayout header = row(context);
         header.addView(badge(context, icon, iconHue, badgeFill, badgeSize));
-        TextView label = text(context, context.getText(title), 18, R.color.ui_text, true);
+        TextView label = text(context, context.getText(title), 19, R.color.ui_text, true);
         pad(label, 10, 0);
         ViewCompat.setAccessibilityHeading(label, true);
         weight(header, label, 0);

@@ -66,8 +66,10 @@ public final class TrainingViewModel extends ViewModel {
     public record CalendarCard(String date, String day, CalendarStatus marker) {}
     public record HomeState(String program, List<CalendarCard> calendar, Mode mode, DayCard day,
                             String status, int checked, Instant deadline) {}
-    public record ExerciseCard(String id, String name, String type, String parameters, String note, boolean checked) {}
-    public record DayCard(String name, boolean work, int minutes, LocalTime autoStart, List<ExerciseCard> exercises) {}
+    public record ExerciseCard(String id, String name, String type, String typeKey, String parameters, String note,
+                               boolean checked) {}
+    public record DayCard(String id, String name, boolean work, int minutes, LocalTime autoStart,
+                          List<ExerciseCard> exercises, List<String> leadingTypes, String exerciseSignature) {}
     public record DraftState(String name, List<DayCard> days) {}
     public record ReportState(UUID id, boolean cycle, String message) {}
     public enum InputKind { TEXT, INTEGER, DECIMAL, DURATION, SIDE }
@@ -87,6 +89,7 @@ public final class TrainingViewModel extends ViewModel {
     private ProgramDraft draft;
     private ProgramDraft beforeDayEdit;
     private Program initialProgram;
+    private boolean newDay;
     private boolean cleared;
     private boolean loaded;
     private int revision;
@@ -264,7 +267,12 @@ public final class TrainingViewModel extends ViewModel {
         draft = null;
         beforeDayEdit = null;
         initialProgram = null;
+        newDay = false;
     }
+
+    public boolean isNewProgram() { return initialProgram == null; }
+
+    public boolean isNewDay() { return newDay; }
 
     public boolean hasUnsavedProgramChanges() {
         if (draft == null) return false;
@@ -273,6 +281,38 @@ public final class TrainingViewModel extends ViewModel {
             return !current.name().trim().isEmpty() || !current.days().isEmpty();
         }
         return !current.equals(initialProgram);
+    }
+
+    public boolean hasUnsavedDayChanges() {
+        if (draft == null || beforeDayEdit == null) return false;
+        return !draft.snapshot().equals(beforeDayEdit.snapshot());
+    }
+
+    public String dayValidationError(int dayIndex) {
+        if (draft == null || dayIndex < 0 || dayIndex >= draft.snapshot().days().size()) {
+            return text(R.string.error_action);
+        }
+        CycleDay entry = draft.snapshot().days().get(dayIndex);
+        if (!(entry instanceof CycleDay.Work work)) return null;
+        if (work.name().codePoints().allMatch(Character::isWhitespace)) {
+            return text(R.string.error_day_name);
+        }
+        if (work.durationMinutes() < 1) {
+            return text(R.string.error_day_duration);
+        }
+        if (work.exercises().isEmpty()) {
+            return text(R.string.error_empty_workout);
+        }
+        for (Exercise exercise : work.exercises()) {
+            if (!ProgramValidator.invalidFields(exercise).isEmpty()) {
+                return text(R.string.error_exercise);
+            }
+        }
+        return null;
+    }
+
+    public boolean canSaveDay(int dayIndex) {
+        return dayValidationError(dayIndex) == null;
     }
 
     public DraftState draft() {
@@ -290,18 +330,26 @@ public final class TrainingViewModel extends ViewModel {
 
     public int addWork() {
         beforeDayEdit = draft;
+        newDay = true;
         int index = draft.snapshot().days().size();
         draft = draft.addWork(new DayId(UUID.randomUUID()), number -> text(R.string.workout_number, number));
         return index;
     }
 
-    public void editDay() { beforeDayEdit = draft; }
+    public void editDay() {
+        beforeDayEdit = draft;
+        newDay = false;
+    }
 
-    public void saveDay() { beforeDayEdit = null; }
+    public void saveDay() {
+        beforeDayEdit = null;
+        newDay = false;
+    }
 
     public void discardDay() {
         if (beforeDayEdit != null) draft = beforeDayEdit;
         beforeDayEdit = null;
+        newDay = false;
     }
 
     public void updateDay(int index, String name, String minutes, LocalTime autoStart) {
@@ -310,6 +358,7 @@ public final class TrainingViewModel extends ViewModel {
     }
 
     public void removeExercise(int day, int index) { draft = draft.removeExercise(day, index); }
+    public void moveExercise(int day, int from, int to) { draft = draft.moveExercise(day, from, to); }
 
     public List<ExerciseType> exerciseTypes() {
         List<ExerciseType> result = new ArrayList<>();
@@ -392,10 +441,15 @@ public final class TrainingViewModel extends ViewModel {
 
     private DayCard day(CycleDay day, Session session) {
         if (!(day instanceof CycleDay.Work work)) {
-            return new DayCard(text(R.string.day_rest), false, 0, null, java.util.Collections.emptyList());
+            return new DayCard(day.id().value().toString(), text(R.string.day_rest), false, 0, null,
+                    java.util.Collections.emptyList(), java.util.Collections.emptyList(), "REST");
         }
         List<ExerciseCard> exercises = new ArrayList<>();
+        Map<Exercise.Type, Integer> counts = new EnumMap<>(Exercise.Type.class);
+        List<String> signatureParts = new ArrayList<>(work.exercises().size());
         for (Exercise exercise : work.exercises()) {
+            counts.merge(exercise.type(), 1, Integer::sum);
+            signatureParts.add(exercise.id().value() + ":" + exercise.type().name());
             var parameters = new ArrayList<String>();
             List<ExerciseSpecs.Field> fields = session == null
                     ? ExerciseSpecs.forType(exercise.type()).summary()
@@ -408,10 +462,19 @@ public final class TrainingViewModel extends ViewModel {
                 parameters.add(text(R.string.field_value, text(value.label()), label));
             }
             exercises.add(new ExerciseCard(exercise.id().value().toString(), exercise.name(),
-                    text(typeTag(exercise.type())), String.join(" · ", parameters), exercise.note(),
-                    session != null && session.checked().containsKey(exercise.id())));
+                    text(typeTag(exercise.type())), exercise.type().name(), String.join(" · ", parameters),
+                    exercise.note(), session != null && session.checked().containsKey(exercise.id())));
         }
-        return new DayCard(work.name(), true, work.durationMinutes(), work.autoStart(), exercises);
+        int best = counts.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+        List<String> leading = new ArrayList<>();
+        if (best > 0) {
+            for (var entry : counts.entrySet()) {
+                if (entry.getValue() == best) leading.add(entry.getKey().name());
+            }
+        }
+        java.util.Collections.sort(signatureParts);
+        return new DayCard(work.id().value().toString(), work.name(), true, work.durationMinutes(),
+                work.autoStart(), exercises, leading, String.join(",", signatureParts));
     }
 
     private static List<ExerciseSpecs.Field> workoutFields(Exercise.Type type) {

@@ -161,8 +161,6 @@
     <string name="ui_exercise_balance">Устойчивость и контроль</string>
     <string name="ui_exercise_stretch">Растяжка и мобильность</string>
     <string name="ui_exercise_cardio">Выносливость и активность</string>
-    <string name="ui_profile_records_hint">Ваши лучшие результаты</string>
-    <string name="ui_profile_settings_hint">Параметры приложения</string>
     <string name="ui_profile_no_coach">Тренер не выбран</string>
     <string name="ui_records_empty">Добавьте свой первый рекорд, чтобы отслеживать результаты.</string>
     <string name="profile_name_too_long">Имя должно содержать не более %1$d символов.</string>
@@ -229,4 +227,21 @@
         <item>С</item>
         <item>В</item>
     </string-array>
+    <string name="program_new_title">Новая программа</string>
+    <string name="program_editor_title">Редактор программы</string>
+    <string name="program_name_hint">Введите название программы</string>
+    <string name="program_add_work_short">+ Тренировка</string>
+    <string name="program_add_rest_short">+ День отдыха</string>
+    <string name="day_summary_work">%1$d упр. · %2$s</string>
+    <string name="day_autostart_short">Автостарт %1$s</string>
+    <string name="day_delete_confirm">Удалить тренировку «%1$s»?</string>
+    <string name="rest_delete_confirm">Удалить день отдыха?</string>
+    <string name="day_new_title">Новая тренировка</string>
+    <string name="day_editor_title">Редактор тренировки</string>
+    <string name="day_duration_hint">Например, 45</string>
+    <string name="day_autostart_label">Автостарт</string>
+    <string name="exercise_delete_confirm">Удалить упражнение «%1$s»?</string>
+    <string name="unsaved_incomplete_message">Данные заполнены не полностью. Выйти без сохранения?</string>
+    <string name="unsaved_exit_without_save">Выйти без сохранения</string>
+    <string name="unsaved_stay">Остаться</string>
 </resources>

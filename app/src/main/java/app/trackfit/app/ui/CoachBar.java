@@ -52,8 +52,8 @@ final class CoachBar {
             area.addView(CoachAvatar.create(context, state.selected(), 38, R.color.ui_violet, R.color.ui_lilac));
             LinearLayout copy = Ui.column(context);
             Ui.pad(copy, 10, 4);
-            copy.addView(Ui.text(context, state.selected().name(), 14, R.color.ui_text, true));
-            TextView lineView = Ui.text(context, "", 13, R.color.ui_muted, false);
+            copy.addView(Ui.text(context, state.selected().name(), 15, R.color.ui_text, true));
+            TextView lineView = Ui.text(context, "", 14, R.color.ui_muted, false);
             copy.addView(lineView);
             Ui.weight(area, copy, 0);
             ImageButton closeButton = Ui.iconButton(context, R.drawable.ic_ui_close, R.string.close,

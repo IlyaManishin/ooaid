@@ -144,6 +144,7 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         deadline = null;
         binding.trainingContent.removeAllViews();
         binding.screenFooter.removeAllViews();
+        binding.screenFooter.setVisibility(View.GONE);
         switch (Objects.requireNonNull(page)) {
             case "home" -> showHome();
             case "programs" -> showPrograms();
@@ -159,12 +160,36 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         HomeState home = model.home();
         LinearLayout panel = binding.trainingContent;
         boolean noProgram = home.mode() == TrainingViewModel.Mode.NO_PROGRAM;
-        Ui.brand(panel, noProgram ? () -> navigateFrom(R.id.home_screen, R.id.home_settings_screen) : null);
+        Ui.brand(panel, getString(R.string.tab_home),
+                noProgram ? () -> navigateFrom(R.id.home_screen, R.id.home_settings_screen) : null);
         if (noProgram) {
             LinearLayout empty = Ui.column(requireContext());
             Ui.paper(empty, R.color.ui_card, 18, R.color.ui_border);
             Ui.pad(empty, 16, 16);
-            heading(empty, getString(R.string.program_no_active));
+            LinearLayout titleRow = Ui.row(requireContext());
+            titleRow.setGravity(Gravity.CENTER_VERTICAL);
+            android.widget.ImageView catBadge = new android.widget.ImageView(requireContext());
+            catBadge.setImageResource(R.drawable.ic_cat_empty_state);
+            catBadge.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            catBadge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            int initialBadge = dp(44);
+            var catParams = new LinearLayout.LayoutParams(initialBadge, initialBadge);
+            catParams.setMarginEnd(dp(12));
+            titleRow.addView(catBadge, catParams);
+            TextView emptyTitle = Ui.text(requireContext(), getString(R.string.program_no_active),
+                    22, R.color.ui_text, true);
+            ViewCompat.setAccessibilityHeading(emptyTitle, true);
+            Ui.weight(titleRow, emptyTitle, 0);
+            emptyTitle.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                int h = b - t;
+                if (h > 0 && catBadge.getLayoutParams().height != h) {
+                    var lp = catBadge.getLayoutParams();
+                    lp.width = h;
+                    lp.height = h;
+                    catBadge.setLayoutParams(lp);
+                }
+            });
+            Ui.block(empty, titleRow, 8);
             line(empty, getString(R.string.program_choose_hint));
             Ui.block(panel, empty, 12);
             addHomeCoachBar(panel);
@@ -182,7 +207,7 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
             Ui.paper(cycle, R.color.ui_card, 18, R.color.ui_border);
             Ui.pad(cycle, 12, 12);
             TextView calendarTitle = Ui.text(requireContext(), getString(R.string.cycle_calendar, home.program()),
-                    14, R.color.ui_text, true);
+                    15, R.color.ui_text, true);
             ViewCompat.setAccessibilityHeading(calendarTitle, true);
             Ui.block(cycle, calendarTitle, 8);
             addCalendar(cycle, home.calendar(), home.program());
@@ -194,7 +219,7 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
             renderToday(today, home);
             Ui.block(panel, cycle, 0);
         }
-        setProgramsFooter(noProgram);
+        setProgramsFooter();
         showReport();
     }
 
@@ -209,14 +234,11 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         if (coachBar != null) CoachBar.render(coachBar, state, coach::dismiss, coach::replayLastLine);
     }
 
-    private void setProgramsFooter(boolean noProgram) {
+    private void setProgramsFooter() {
         LinearLayout footer = binding.screenFooter;
         footer.setVisibility(View.VISIBLE);
-        var button = Ui.button(requireContext(), R.string.programs_title, R.drawable.ic_ui_add, R.color.ui_neutral,
-                noProgram ? R.color.ui_gray_action : R.color.ui_green,
-                () -> navigateFrom(R.id.home_screen, R.id.programs_screen));
-        if (noProgram) Ui.stroke(button, R.color.ui_gray_stroke);
-        Ui.block(footer, button, 0);
+        Ui.block(footer, Ui.primaryActionButton(requireContext(), R.string.programs_title,
+                () -> navigateFrom(R.id.home_screen, R.id.programs_screen)), 0);
     }
 
     private void addCalendar(LinearLayout parent, List<TrainingViewModel.CalendarCard> days, String program) {
@@ -241,7 +263,7 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         scroll.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
             if (right - left == oldRight - oldLeft) return;
             int gap = dp(6);
-            int width = Math.max(dp(70), (right - left - gap * 3) / 4);
+            int width = Math.max(dp(74), (right - left - gap * 3) / 4);
             for (int index = 0; index < calendar.getChildCount(); index++) {
                 View tile = calendar.getChildAt(index);
                 var params = new LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.MATCH_PARENT);
@@ -274,11 +296,11 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         };
         LinearLayout tile = Ui.column(context);
         tile.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        Ui.pad(tile, 3, 8);
+        Ui.pad(tile, 2, 8);
         Ui.paper(tile, accent.fill(), 12, marker == CalendarStatus.TODAY ? R.color.ui_green_border : R.color.ui_border);
-        TextView date = Ui.text(context, item.date(), 13, accent.ink(), true);
+        TextView date = Ui.text(context, item.date(), 14, accent.ink(), true);
         date.setGravity(Gravity.CENTER);
-        TextView day = Ui.text(context, item.day(), 11, R.color.ui_text, false);
+        TextView day = Ui.text(context, item.day(), 12, R.color.ui_text, false);
         day.setGravity(Gravity.CENTER);
         day.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
         day.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
@@ -290,7 +312,7 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         status.setGravity(Gravity.CENTER);
         status.addView(Ui.icon(context, accent.glyph(), accent.ink(), 14));
         if (marker == CalendarStatus.TODAY) {
-            status.addView(Ui.text(context, getString(marker.label()), 11, accent.ink(), true));
+            status.addView(Ui.text(context, getString(marker.label()), 12, accent.ink(), true));
         }
         tile.addView(status);
         tile.setContentDescription(getString(R.string.ui_calendar_tile, item.date(), item.day(), getString(marker.label())));
@@ -309,14 +331,14 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         }
         Context context = requireContext();
         TextView title = Ui.text(context, getString(R.string.day_today, home.day().name()),
-                16, R.color.ui_green, true);
+                17, R.color.ui_green, true);
         ViewCompat.setAccessibilityHeading(title, true);
         Ui.block(today, title, 4);
         if (!home.day().work()) {
-            today.addView(Ui.text(context, getString(R.string.day_rest_description), 14, R.color.ui_muted, false));
+            today.addView(Ui.text(context, getString(R.string.day_rest_description), 15, R.color.ui_muted, false));
             return;
         }
-        today.addView(Ui.text(context, getString(R.string.day_status, home.status()), 14, R.color.ui_green, true));
+        today.addView(Ui.text(context, getString(R.string.day_status, home.status()), 15, R.color.ui_green, true));
         line(today, getString(R.string.day_count, home.day().exercises().size()));
         line(today, getString(R.string.day_duration_value, home.day().minutes()));
         if (home.day().autoStart() != null) {
@@ -340,7 +362,7 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         LinearLayout panel = binding.trainingContent;
         ScreenHeader.addTo(panel, getString(R.string.programs_title), this::back);
         Ui.block(panel, Ui.text(context, getString(R.string.programs_description),
-                14, R.color.ui_muted, false), 12);
+                15, R.color.ui_muted, false), 12);
         var catalog = model.catalog();
         var icons = programIcons.styles(catalog);
         for (int index = 0; index < catalog.size(); index++) {
@@ -354,13 +376,13 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
             entry.addView(Ui.badge(context, icon.icon(), icon.ink(), icon.fill(), 46));
             LinearLayout copy = Ui.column(context);
             Ui.pad(copy, 8, 2);
-            TextView title = Ui.text(context, program.name(), 17, R.color.ui_text, true);
+            TextView title = Ui.text(context, program.name(), 18, R.color.ui_text, true);
             title.setMaxLines(2);
             title.setEllipsize(TextUtils.TruncateAt.END);
             copy.addView(title);
             if (!program.startEnabled()) {
                 int subtitle = program.editEnabled() ? R.string.ui_program_blocked : R.string.ui_program_current;
-                copy.addView(Ui.text(context, getString(subtitle), 13, R.color.ui_muted, false));
+                copy.addView(Ui.text(context, getString(subtitle), 14, R.color.ui_muted, false));
             }
             Ui.weight(entry, copy, 0);
             if (program.startEnabled()) {
@@ -380,22 +402,12 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
             }
             Ui.block(panel, surface, 8);
         }
-        LinearLayout add = Ui.row(context);
-        add.setGravity(Gravity.CENTER);
-        Ui.pad(add, 12, 12);
-        Ui.tap(add, R.color.ui_mint, 14, 0, () -> {
+        LinearLayout footer = binding.screenFooter;
+        footer.setVisibility(View.VISIBLE);
+        Ui.block(footer, Ui.primaryActionButton(context, R.string.programs_add, () -> {
             model.newProgram();
             navigateFrom(R.id.programs_screen, R.id.program_editor_screen);
-        });
-        GradientDrawable outline = Ui.surface(context, R.color.ui_mint, 14, 0);
-        outline.setStroke(dp(1), Ui.color(context, R.color.ui_green_border), dp(5), dp(4));
-        add.setBackground(new RippleDrawable(ColorStateList.valueOf(0x245EA48B), outline, null));
-        add.setMinimumHeight(dp(48));
-        add.addView(Ui.icon(context, R.drawable.ic_ui_add, R.color.ui_green, 22));
-        TextView label = Ui.text(context, getString(R.string.programs_add), 14, R.color.ui_green, true);
-        Ui.pad(label, 8, 0);
-        add.addView(label);
-        Ui.block(panel, add, 0);
+        }), 0);
     }
 
     private void pickStart(String program) {
@@ -432,80 +444,95 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         }
         Context context = requireContext();
         LinearLayout panel = binding.trainingContent;
-        ScreenHeader.addTo(panel, getString(R.string.programs_title), this::discardAndBack);
-        nameField = Ui.formField(panel, getString(R.string.program_name), getString(R.string.program_name),
-                draft.name(), InputType.TYPE_CLASS_TEXT, R.color.ui_card, 22);
+        int headerRes = model.isNewProgram() ? R.string.program_new_title : R.string.program_editor_title;
+        ScreenHeader.addTo(panel, getString(headerRes), this::discardAndBack);
+
+        nameField = notchedInputField(panel, R.string.program_name, R.string.program_name_hint,
+                draft.name(), InputType.TYPE_CLASS_TEXT, 14);
         nameField.setSingleLine(true);
         EditText programName = nameField;
         Ui.limitLength(programName, TrainingViewModel.MAX_PROGRAM_NAME_LENGTH, () ->
                 programName.setError(getString(R.string.program_name_too_long, TrainingViewModel.MAX_PROGRAM_NAME_LENGTH)));
-        TextView daysHeading = Ui.text(context, getString(R.string.program_days), 20, R.color.ui_text, true);
-        ViewCompat.setAccessibilityHeading(daysHeading, true);
-        Ui.block(panel, daysHeading, 10);
+
+        LinearLayout daysList = Ui.column(context);
+        var dayStyles = programIcons.dayStyles(draft.days());
         for (int i = 0; i < draft.days().size(); i++) {
             int index = i;
             DayCard day = draft.days().get(i);
-            LinearLayout card = Ui.column(context);
-            Ui.pad(card, 14, 12);
-            Ui.paper(card, day.work() ? R.color.ui_mint : R.color.ui_card, 18, R.color.ui_border);
+            var style = dayStyles.get(i);
+            LinearLayout card = Ui.row(context);
+            Ui.pad(card, 8, 8);
+            Ui.paper(card, R.color.ui_card, 16, R.color.ui_border);
 
-            LinearLayout top = Ui.row(context);
-            TextView title = Ui.text(context, getString(R.string.program_day_number, i + 1, day.name()),
-                    18, R.color.ui_text, true);
-            ViewCompat.setAccessibilityHeading(title, true);
-            Ui.weight(top, title, 8);
-            if (index > 0) {
-                var up = Ui.iconButton(context, R.drawable.ic_ui_chevron, R.string.move_up,
-                        R.color.ui_text, R.color.ui_card, () -> moveDay(index, index - 1));
-                up.setRotation(-90f);
-                Ui.inline(top, up, 4);
+            card.addView(Ui.badge(context, style.icon(), style.ink(), style.fill(), 46));
+            LinearLayout copy = Ui.column(context);
+            Ui.pad(copy, 10, 2);
+            TextView title = Ui.text(context, day.name(), 18, R.color.ui_text, true);
+            title.setSingleLine(true);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            copy.addView(title);
+            if (day.work()) {
+                String autoStartLabel = day.autoStart() == null
+                        ? getString(R.string.day_autostart_disabled)
+                        : getString(R.string.day_autostart_short, clock(day.autoStart()));
+                TextView summary = Ui.text(context,
+                        getString(R.string.day_summary_work, day.exercises().size(), autoStartLabel),
+                        14, R.color.ui_muted, false);
+                summary.setSingleLine(true);
+                summary.setEllipsize(TextUtils.TruncateAt.END);
+                summary.setPaddingRelative(0, dp(3), 0, 0);
+                copy.addView(summary);
             }
-            if (index + 1 < draft.days().size()) {
-                var down = Ui.iconButton(context, R.drawable.ic_ui_chevron, R.string.move_down,
-                        R.color.ui_text, R.color.ui_card, () -> moveDay(index, index + 1));
-                down.setRotation(90f);
-                top.addView(down);
-            }
-            Ui.block(card, top, 6);
+            Ui.weight(card, copy, 4);
 
             if (day.work()) {
-                Ui.block(card, Ui.text(context, getString(R.string.day_count, day.exercises().size()),
-                        14, R.color.ui_muted, false), 4);
-                Ui.block(card, Ui.text(context, day.autoStart() == null
-                                ? getString(R.string.day_autostart_disabled)
-                                : getString(R.string.day_autostart_value, clock(day.autoStart())),
-                        14, R.color.ui_muted, false), 10);
-                Ui.block(card, Ui.outlinedButton(context, R.string.edit, 0,
-                        R.color.ui_card, R.color.ui_text, R.color.ui_border, () -> {
+                card.addView(Ui.compactIconButton(context, R.drawable.ic_ui_edit, R.string.edit,
+                        R.color.ui_muted, R.color.ui_neutral, () -> {
                             saveName();
                             model.editDay();
                             editDay(index);
-                        }), 8);
+                        }));
+                View spacer = new View(context);
+                card.addView(spacer, new LinearLayout.LayoutParams(dp(4), 1));
             }
-            Ui.block(card, Ui.outlinedButton(context, R.string.delete, 0,
-                    R.color.ui_card, R.color.ui_text, R.color.ui_border, () -> {
-                        saveName();
-                        model.removeDay(index);
-                        render();
-                    }), 0);
-            Ui.block(panel, card, 12);
+            card.addView(Ui.compactIconButton(context, R.drawable.ic_ui_delete, R.string.delete,
+                    R.color.ui_rose, R.color.ui_pink, () -> confirmDeleteDay(day, index)));
+            Ui.block(daysList, card, 8);
         }
-        Ui.block(panel, Ui.outlinedButton(context, R.string.program_add_work, 0,
+        Ui.block(panel, daysList, 6);
+        DragSortHelper.attach(daysList, this::moveDay);
+
+        LinearLayout addRow = Ui.row(context);
+        Ui.weight(addRow, Ui.outlinedButton(context, R.string.program_add_work_short, 0,
                 R.color.ui_card, R.color.ui_text, R.color.ui_border, () -> {
                     saveName();
                     editDay(model.addWork());
                 }), 8);
-        Ui.block(panel, Ui.outlinedButton(context, R.string.program_add_rest, 0,
+        Ui.weight(addRow, Ui.outlinedButton(context, R.string.program_add_rest_short, 0,
                 R.color.ui_card, R.color.ui_text, R.color.ui_border, () -> {
                     saveName();
                     model.addRest();
                     render();
-                }), 8);
-        Ui.block(panel, Ui.outlinedButton(context, R.string.save, 0,
-                R.color.ui_card, R.color.ui_text, R.color.ui_border, () -> {
-                    saveName();
-                    model.saveProgram(this::back, this::error);
                 }), 0);
+        Ui.block(panel, addRow, 4);
+
+        LinearLayout footer = binding.screenFooter;
+        footer.setVisibility(View.VISIBLE);
+        Ui.block(footer, Ui.primaryActionButton(context, R.string.save, () -> {
+            saveName();
+            model.saveProgram(this::back, this::error);
+        }), 0);
+    }
+
+    private void confirmDeleteDay(DayCard day, int index) {
+        String message = day.work()
+                ? getString(R.string.day_delete_confirm, day.name())
+                : getString(R.string.rest_delete_confirm);
+        Ui.confirmDialog(requireContext(), message, R.string.cancel, null, R.string.delete, () -> {
+            saveName();
+            model.removeDay(index);
+            render();
+        });
     }
 
     private void editDay(int index) {
@@ -517,6 +544,12 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
     private void moveDay(int from, int to) {
         saveName();
         model.moveDay(from, to);
+        render();
+    }
+
+    private void moveExercise(int dayIndex, int from, int to) {
+        captureDay(dayIndex);
+        model.moveExercise(dayIndex, from, to);
         render();
     }
 
@@ -533,74 +566,129 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         DayCard day = draft.days().get(dayIndex);
         autoStart = day.autoStart();
         LinearLayout panel = binding.trainingContent;
-        ScreenHeader.addTo(panel, day.name(), this::discardAndBack);
-        Ui.block(panel, Ui.text(context, getString(R.string.day_edit_description), 14, R.color.ui_muted, false), 10);
-        TextView settingsHeading = Ui.text(context, getString(R.string.day_settings), 18, R.color.ui_text, true);
-        ViewCompat.setAccessibilityHeading(settingsHeading, true);
-        Ui.block(panel, settingsHeading, 8);
-        nameField = Ui.formField(panel, getString(R.string.day_name), getString(R.string.day_name),
-                day.name(), InputType.TYPE_CLASS_TEXT, R.color.ui_card, 22);
-        minutesField = Ui.formField(panel, getString(R.string.day_duration), getString(R.string.day_duration),
-                day.minutes() > 0 ? Integer.toString(day.minutes()) : "", InputType.TYPE_CLASS_NUMBER,
-                R.color.ui_card, 22);
-        Ui.block(panel, Ui.text(context, autoStart == null ? getString(R.string.day_autostart_disabled)
-                : getString(R.string.day_autostart_value, clock(autoStart)), 14, R.color.ui_muted, false), 8);
-        Ui.block(panel, Ui.outlinedButton(context, R.string.day_autostart, 0,
-                R.color.ui_card, R.color.ui_text, R.color.ui_border, () -> {
-                    LocalTime initial = autoStart == null ? LocalTime.of(18, 30) : autoStart;
-                    AutoStartTimePickerDialog.show(requireContext(), initial, picked -> {
-                        autoStart = picked;
-                        captureDay(dayIndex);
-                        render();
-                    });
-                }), 8);
+        int headerRes = model.isNewDay() ? R.string.day_new_title : R.string.day_editor_title;
+        ScreenHeader.addTo(panel, getString(headerRes), this::discardAndBack);
+
+        nameField = notchedInputField(panel, R.string.day_name, R.string.day_name,
+                day.name(), InputType.TYPE_CLASS_TEXT, 12);
+        nameField.setSingleLine(true);
+        minutesField = notchedInputField(panel, R.string.day_duration, R.string.day_duration_hint,
+                day.minutes() > 0 ? Integer.toString(day.minutes()) : "", InputType.TYPE_CLASS_NUMBER, 12);
+        minutesField.setSingleLine(true);
+
+        LinearLayout autoStartRow = Ui.row(context);
+        autoStartRow.setMinimumHeight(dp(48));
+        autoStartRow.setPaddingRelative(dp(14), 0, dp(6), 0);
+        TextView autoStartValue = Ui.text(context,
+                autoStart == null ? getString(R.string.day_autostart_disabled) : clock(autoStart),
+                16, autoStart == null ? R.color.ui_hint : R.color.ui_text, false);
+        autoStartValue.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        Ui.weight(autoStartRow, autoStartValue, 4);
         if (autoStart != null) {
-            Ui.block(panel, Ui.outlinedButton(context, R.string.day_clear_autostart, 0,
-                    R.color.ui_card, R.color.ui_text, R.color.ui_border, () -> {
+            autoStartRow.addView(Ui.compactIconButton(context, R.drawable.ic_ui_close, R.string.day_clear_autostart,
+                    R.color.ui_muted, 0, () -> {
                         autoStart = null;
                         captureDay(dayIndex);
                         render();
-                    }), 10);
+                    }));
         }
+        Ui.tap(autoStartRow, 0, 14, 0, () -> {
+            LocalTime initial = autoStart == null ? LocalTime.of(18, 30) : autoStart;
+            AutoStartTimePickerDialog.show(requireContext(), initial, picked -> {
+                autoStart = picked;
+                captureDay(dayIndex);
+                render();
+            });
+        });
+        Ui.notchedContainer(panel, R.string.day_autostart_label, 14, autoStartRow, 14);
+
+        LinearLayout exercisesList = Ui.column(context);
         for (int i = 0; i < day.exercises().size(); i++) {
             int exerciseIndex = i;
             var exercise = day.exercises().get(i);
-            LinearLayout card = Ui.column(context);
-            Ui.pad(card, 14, 12);
-            Ui.paper(card, R.color.ui_card, 18, R.color.ui_border);
+            var style = ProgramIcons.exerciseStyle(exercise.typeKey());
+            LinearLayout card = Ui.row(context);
+            Ui.pad(card, 8, 8);
+            Ui.paper(card, R.color.ui_card, 16, R.color.ui_border);
+
+            card.addView(Ui.badge(context, style.icon(), style.ink(), style.fill(), 46));
+            LinearLayout copy = Ui.column(context);
+            Ui.pad(copy, 10, 2);
             TextView title = Ui.text(context, exercise.name(), 18, R.color.ui_text, true);
-            ViewCompat.setAccessibilityHeading(title, true);
-            Ui.block(card, title, 4);
-            Ui.block(card, Ui.text(context, exercise.type(), 13, R.color.ui_green, true), 4);
+            title.setSingleLine(true);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            copy.addView(title);
             if (!exercise.parameters().isEmpty()) {
-                Ui.block(card, Ui.text(context, exercise.parameters(), 14, R.color.ui_muted, false), 10);
+                TextView params = Ui.text(context, exercise.parameters(), 14, R.color.ui_muted, false);
+                params.setSingleLine(true);
+                params.setEllipsize(TextUtils.TruncateAt.END);
+                params.setPaddingRelative(0, dp(3), 0, 0);
+                copy.addView(params);
             }
-            LinearLayout row = Ui.row(context);
-            Ui.weight(row, Ui.outlinedButton(context, R.string.edit, 0,
-                    R.color.ui_card, R.color.ui_text, R.color.ui_border, () -> {
+            Ui.weight(card, copy, 4);
+
+            card.addView(Ui.compactIconButton(context, R.drawable.ic_ui_edit, R.string.edit,
+                    R.color.ui_muted, R.color.ui_neutral, () -> {
                         captureDay(dayIndex);
                         editExercise(model.exerciseTypeKey(dayIndex, exerciseIndex), dayIndex, exerciseIndex);
-                    }), 8);
-            Ui.weight(row, Ui.outlinedButton(context, R.string.delete, 0,
-                    R.color.ui_card, R.color.ui_text, R.color.ui_border, () -> {
-                        captureDay(dayIndex);
-                        model.removeExercise(dayIndex, exerciseIndex);
-                        render();
-                    }), 0);
-            Ui.block(card, row, 0);
-            Ui.block(panel, card, 10);
+                    }));
+            View spacer = new View(context);
+            card.addView(spacer, new LinearLayout.LayoutParams(dp(4), 1));
+            card.addView(Ui.compactIconButton(context, R.drawable.ic_ui_delete, R.string.delete,
+                    R.color.ui_rose, R.color.ui_pink, () -> confirmDeleteExercise(dayIndex, exerciseIndex, exercise.name())));
+            Ui.block(exercisesList, card, 8);
         }
+        Ui.block(panel, exercisesList, 6);
+        DragSortHelper.attach(exercisesList, (from, to) -> moveExercise(dayIndex, from, to));
+
         Ui.block(panel, Ui.outlinedButton(context, R.string.exercise_add, 0,
                 R.color.ui_card, R.color.ui_text, R.color.ui_border, () -> {
                     captureDay(dayIndex);
                     chooseExerciseType(dayIndex);
-                }), 8);
-        Ui.block(panel, Ui.outlinedButton(context, R.string.done, 0,
-                R.color.ui_mint, R.color.ui_green, R.color.ui_green_border, () -> {
+                }), 4);
+
+        LinearLayout footer = binding.screenFooter;
+        footer.setVisibility(View.VISIBLE);
+        Ui.block(footer, Ui.primaryActionButton(context, R.string.done, () -> {
+            captureDay(dayIndex);
+            String validationError = model.dayValidationError(dayIndex);
+            if (validationError != null) {
+                error(validationError);
+                return;
+            }
+            model.saveDay();
+            back();
+        }), 0);
+    }
+
+    private void confirmDeleteExercise(int dayIndex, int exerciseIndex, String name) {
+        Ui.confirmDialog(requireContext(),
+                getString(R.string.exercise_delete_confirm, name),
+                R.string.cancel, null,
+                R.string.delete, () -> {
                     captureDay(dayIndex);
-                    model.saveDay();
-                    back();
-                }), 0);
+                    model.removeExercise(dayIndex, exerciseIndex);
+                    render();
+                });
+    }
+
+    private EditText notchedInputField(LinearLayout parent, int labelRes, int hintRes, String initial,
+                                       int inputType, int gapDp) {
+        Context context = parent.getContext();
+        TextInputEditText field = new TextInputEditText(context);
+        field.setId(View.generateViewId());
+        field.setInputType(inputType);
+        field.setHint(hintRes);
+        field.setHintTextColor(Ui.color(context, R.color.ui_hint));
+        field.setText(initial);
+        field.setTextSize(16);
+        field.setTextColor(Ui.color(context, R.color.ui_text));
+        field.setMinHeight(dp(48));
+        field.setBackground(null);
+        field.setBackgroundTintList(null);
+        Ui.pad(field, 14, 10);
+        Ui.notchedContainer(parent, labelRes, 14, field, gapDp);
+        return field;
     }
 
     private void captureDay(int day) {
@@ -610,13 +698,13 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
     private void chooseExerciseType(int day) {
         Context context = requireContext();
         LinearLayout form = Ui.column(context);
-        Ui.pad(form, 14, 12);
+        Ui.pad(form, 14, 14);
         ScrollView scroll = new ScrollView(context);
         scroll.addView(form);
         AlertDialog modal = Ui.formDialog(scroll);
         Ui.dialogHeader(form, R.string.exercise_choose_type, modal::dismiss);
         Ui.block(form, Ui.text(context, getString(R.string.ui_exercise_explanation),
-                14, R.color.ui_muted, false), 12);
+                15, R.color.ui_muted, false), 12);
 
         var types = model.exerciseTypes();
         for (int index = 0; index < types.size(); index += 2) {
@@ -630,10 +718,8 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
                 });
                 Ui.weight(row, card, column == 0 ? 8 : 0);
             }
-            Ui.block(form, row, 8);
+            Ui.block(form, row, index + 2 < types.size() ? 8 : 0);
         }
-        Ui.block(form, Ui.button(context, R.string.cancel, 0, R.color.ui_lilac, R.color.ui_text,
-                modal::dismiss), 0);
         Ui.showFormDialog(modal);
     }
 
@@ -658,11 +744,11 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         Ui.pad(tile, 8, 10);
         Ui.tap(tile, accent.fill(), 14, 0, choose);
         tile.addView(Ui.icon(context, accent.icon(), accent.ink(), 32));
-        TextView title = Ui.text(context, getString(type.label()), 16, R.color.ui_text, true);
+        TextView title = Ui.text(context, getString(type.label()), 17, R.color.ui_text, true);
         Ui.pad(title, 0, 4);
         title.setGravity(Gravity.CENTER);
         tile.addView(title);
-        TextView hint = Ui.text(context, getString(accent.description()), 12, R.color.ui_muted, false);
+        TextView hint = Ui.text(context, getString(accent.description()), 13, R.color.ui_muted, false);
         hint.setGravity(Gravity.CENTER);
         tile.addView(hint);
         return tile;
@@ -675,14 +761,14 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         ScrollView scroll = new ScrollView(context);
         scroll.addView(form);
         AlertDialog modal = Ui.formDialog(scroll);
-        Ui.block(form, Ui.text(context, getString(R.string.exercise_editor), 14, R.color.ui_muted, false), 14);
+        Ui.block(form, Ui.text(context, getString(R.string.exercise_editor), 15, R.color.ui_muted, false), 14);
         Map<String, Supplier<String>> inputs = new LinkedHashMap<>();
         for (FieldState field : model.exerciseFields(type, day, index)) {
             String label = getString(field.kind() == TrainingViewModel.InputKind.DURATION
                     ? R.string.exercise_duration_input : field.label());
             if (field.required()) label = getString(R.string.field_required, label);
             if (field.kind() == TrainingViewModel.InputKind.SIDE) {
-                Ui.block(form, Ui.text(context, label, 13, R.color.ui_muted, false), 4);
+                Ui.block(form, Ui.text(context, label, 14, R.color.ui_muted, false), 4);
                 LinearLayout spinnerBox = Ui.column(context);
                 Ui.paper(spinnerBox, R.color.ui_card, 22, R.color.ui_border);
                 Ui.pad(spinnerBox, 10, 2);
@@ -707,7 +793,7 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
                 inputs.put(field.key(), () -> value(input));
             }
         }
-        TextView error = Ui.text(context, getString(R.string.error_exercise), 13, R.color.ui_rose, false);
+        TextView error = Ui.text(context, getString(R.string.error_exercise), 14, R.color.ui_rose, false);
         error.setVisibility(View.GONE);
         Ui.block(form, error, 8);
         LinearLayout actions = Ui.row(context);
@@ -738,7 +824,7 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         LinearLayout panel = binding.trainingContent;
         ScreenHeader.addTo(panel, home.day().name(), this::goHome);
         Ui.block(panel, Ui.text(context, getString(R.string.workout_running, home.checked(),
-                home.day().exercises().size()), 14, R.color.ui_muted, false), 4);
+                home.day().exercises().size()), 15, R.color.ui_muted, false), 4);
         countdown(panel, home.deadline());
         for (var exercise : home.day().exercises()) {
             LinearLayout card = Ui.column(context);
@@ -746,6 +832,8 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
             Ui.paper(card, R.color.ui_card, 18, R.color.ui_border);
             MaterialCheckBox check = new MaterialCheckBox(context);
             check.setText(exercise.name());
+            check.setTextSize(15);
+            check.setIncludeFontPadding(false);
             check.setTextColor(Ui.color(context, R.color.ui_text));
             check.setChecked(exercise.checked());
             check.setEnabled(!exercise.checked());
@@ -763,16 +851,16 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
                     });
                 });
             }
-            Ui.block(card, Ui.text(context, exercise.type(), 13, R.color.ui_green, true), 4);
+            Ui.block(card, Ui.text(context, exercise.type(), 14, R.color.ui_green, true), 4);
             if (!exercise.parameters().isEmpty()) {
-                Ui.block(card, Ui.text(context, exercise.parameters(), 14, R.color.ui_muted, false), 4);
+                Ui.block(card, Ui.text(context, exercise.parameters(), 15, R.color.ui_muted, false), 4);
             }
             if (exercise.note() != null) {
-                Ui.block(card, Ui.text(context, exercise.note(), 13, R.color.ui_muted, false), 0);
+                Ui.block(card, Ui.text(context, exercise.note(), 14, R.color.ui_muted, false), 0);
             }
             Ui.block(panel, card, 10);
         }
-        Ui.block(panel, Ui.text(context, getString(R.string.workout_check_hint), 13, R.color.ui_muted, false), 12);
+        Ui.block(panel, Ui.text(context, getString(R.string.workout_check_hint), 14, R.color.ui_muted, false), 12);
         Ui.block(panel, Ui.outlinedButton(context, R.string.workout_finish, 0,
                 R.color.ui_mint, R.color.ui_green, R.color.ui_green_border,
                 () -> model.finishWorkout(this::goHome, this::error)), 0);
@@ -845,9 +933,21 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
             return true;
         }
         if ("day_editor".equals(page)) {
-            captureDay(requireArguments().getInt(DAY_INDEX));
-            if (!model.hasUnsavedProgramChanges()) return false;
-            confirmProgramExit(this::goHome);
+            int dayIndex = requireArguments().getInt(DAY_INDEX);
+            captureDay(dayIndex);
+            if (!model.hasUnsavedDayChanges()) {
+                model.discardDay();
+                if (!model.hasUnsavedProgramChanges()) return false;
+                confirmProgramExit(this::goHome);
+                return true;
+            }
+            confirmDayExit(dayIndex, () -> {
+                if (model.hasUnsavedProgramChanges()) {
+                    confirmProgramExit(this::goHome);
+                } else {
+                    goHome();
+                }
+            });
             return true;
         }
         return false;
@@ -862,6 +962,28 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
                 });
     }
 
+    private void confirmDayExit(int dayIndex, Runnable exit) {
+        if (model.canSaveDay(dayIndex)) {
+            Ui.confirmExitDialog(requireContext(),
+                    () -> {
+                        model.saveDay();
+                        exit.run();
+                    },
+                    () -> {
+                        model.discardDay();
+                        exit.run();
+                    });
+        } else {
+            Ui.confirmDialog(requireContext(),
+                    getText(R.string.unsaved_incomplete_message),
+                    R.string.unsaved_stay, null,
+                    R.string.unsaved_exit_without_save, () -> {
+                        model.discardDay();
+                        exit.run();
+                    });
+        }
+    }
+
     private void discardAndBack() {
         if ("program_editor".equals(page)) {
             if (nameField != null) saveName();
@@ -871,7 +993,15 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
             }
             model.discardProgram();
         }
-        if ("day_editor".equals(page)) model.discardDay();
+        if ("day_editor".equals(page)) {
+            int dayIndex = requireArguments().getInt(DAY_INDEX);
+            captureDay(dayIndex);
+            if (model.hasUnsavedDayChanges()) {
+                confirmDayExit(dayIndex, this::back);
+                return;
+            }
+            model.discardDay();
+        }
         back();
     }
 

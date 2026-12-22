@@ -12,6 +12,8 @@
         <item name="android:windowLightStatusBar">true</item>
     </style>
     <style name="TextAppearance.TrackFit.ScreenTitle" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">24sp</item>
+        <item name="lineHeight">24sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">@color/ui_text</item>
         <item name="android:includeFontPadding">false</item>

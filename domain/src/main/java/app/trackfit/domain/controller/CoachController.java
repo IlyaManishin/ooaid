@@ -141,6 +141,11 @@ public final class CoachController {
         if (rules == null) {
             memory = store.loadCoachMemory();
             rules = loadRules.get();
+            String savedId = settings.selectedCoachId();
+            if (savedId != null && rules.registry().coaches().stream().noneMatch(c -> c.id().equals(savedId))) {
+                settings.setSelectedCoachId(null);
+                settings.setCoachEnabled(false);
+            }
         }
     }
 

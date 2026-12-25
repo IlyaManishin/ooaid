@@ -41,6 +41,9 @@ public class ProgramModelTest {
         Program legacy = draft.rename(maximum + "x").snapshot();
         assertEquals(PROGRAM_NAME_TOO_LONG, ProgramValidator.validateForSave(legacy).get(0).code());
         assertTrue(ProgramValidator.validate(legacy).isEmpty());
+        Program longDay = draft.rename("Week").editWork(0, maximum + "x", 30, null).snapshot();
+        assertEquals(DAY_NAME_TOO_LONG, ProgramValidator.validateForSave(longDay).get(0).code());
+        assertTrue(ProgramValidator.validate(longDay).isEmpty());
     }
 
     @Test

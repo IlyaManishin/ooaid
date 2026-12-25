@@ -155,12 +155,12 @@ public class TrainingViewModelTest {
         }
         model.saveDay();
         List<String> errors = new ArrayList<>();
-        model.renameProgram("A".repeat(41));
+        model.renameProgram("A".repeat(TrainingViewModel.MAX_PROGRAM_NAME_LENGTH + 1));
         model.saveProgram(() -> org.junit.Assert.fail("Long title accepted"), errors::add);
         flush();
         assertEquals(1, errors.size());
 
-        model.renameProgram("A".repeat(40));
+        model.renameProgram("A".repeat(TrainingViewModel.MAX_PROGRAM_NAME_LENGTH));
         model.saveProgram(() -> {}, TrainingViewModelTest::fail);
         flush();
         var original = model.catalog().get(0);

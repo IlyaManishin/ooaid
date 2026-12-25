@@ -24,10 +24,11 @@ final class DragSortHelper {
                 state.dragging = view;
                 state.startIndex = index;
                 state.currentIndex = index;
-                state.lastRawY = state.touchDownRawY;
-                state.accumulatedShift = 0f;
+                state.startRawY = state.touchDownRawY;
+                state.startCenterY = view.getTop() + view.getHeight() * 0.5f;
+                state.stepHeight = view.getHeight() + marginOf(view);
                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                view.animate().scaleX(1.02f).scaleY(1.02f).alpha(0.96f).setDuration(120).start();
+                view.animate().scaleX(1.02f).scaleY(1.02f).alpha(0.96f).setDuration(110).start();
                 view.setTranslationZ(liftZ);
                 setParentIntercept(container, true);
                 return true;
@@ -44,10 +45,9 @@ final class DragSortHelper {
                 case MotionEvent.ACTION_DOWN -> state.touchDownRawY = event.getRawY();
                 case MotionEvent.ACTION_MOVE -> {
                     if (state.dragging != view) return false;
-                    float dy = event.getRawY() - state.lastRawY;
-                    state.lastRawY = event.getRawY();
-                    view.setTranslationY(view.getTranslationY() + dy);
-                    trySwap(container, state);
+                    float totalDy = event.getRawY() - state.startRawY;
+                    view.setTranslationY(totalDy);
+                    updateTargetIndex(container, state, totalDy);
                     return true;
                 }
                 case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -61,47 +61,46 @@ final class DragSortHelper {
         });
     }
 
-    private static void trySwap(LinearLayout container, DragState state) {
-        View dragged = state.dragging;
-        int idx = state.currentIndex;
-        float draggedCenterY = dragged.getTop() + dragged.getTranslationY() + dragged.getHeight() * 0.5f;
+    private static void updateTargetIndex(LinearLayout container, DragState state, float totalDy) {
+        int count = container.getChildCount();
+        float draggedCenterY = state.startCenterY + totalDy;
+        int target = state.startIndex;
 
-        if (idx > 0) {
-            View prev = container.getChildAt(idx - 1);
-            float prevCenterY = prev.getTop() + prev.getHeight() * 0.5f;
-            if (draggedCenterY < prevCenterY) {
-                int beforeTop = dragged.getTop();
-                float approxShift = prev.getHeight() + marginOf(prev);
-                container.removeViewAt(idx);
-                container.addView(dragged, idx - 1);
-                state.currentIndex = idx - 1;
-                dragged.setTranslationY(dragged.getTranslationY() + approxShift);
-                dragged.post(() -> {
-                    if (state.dragging == dragged) {
-                        float actualShift = beforeTop - dragged.getTop();
-                        dragged.setTranslationY(dragged.getTranslationY() + (actualShift - approxShift));
-                    }
-                });
-                return;
+        if (totalDy > 0) {
+            for (int i = state.startIndex + 1; i < count; i++) {
+                View sibling = container.getChildAt(i);
+                float siblingCenterY = sibling.getTop() + sibling.getHeight() * 0.5f;
+                if (draggedCenterY > siblingCenterY) {
+                    target = i;
+                } else {
+                    break;
+                }
+            }
+        } else if (totalDy < 0) {
+            for (int i = state.startIndex - 1; i >= 0; i--) {
+                View sibling = container.getChildAt(i);
+                float siblingCenterY = sibling.getTop() + sibling.getHeight() * 0.5f;
+                if (draggedCenterY < siblingCenterY) {
+                    target = i;
+                } else {
+                    break;
+                }
             }
         }
-        if (idx + 1 < container.getChildCount()) {
-            View next = container.getChildAt(idx + 1);
-            float nextCenterY = next.getTop() + next.getHeight() * 0.5f;
-            if (draggedCenterY > nextCenterY) {
-                int beforeTop = dragged.getTop();
-                float approxShift = next.getHeight() + marginOf(next);
-                container.removeViewAt(idx);
-                container.addView(dragged, idx + 1);
-                state.currentIndex = idx + 1;
-                dragged.setTranslationY(dragged.getTranslationY() - approxShift);
-                dragged.post(() -> {
-                    if (state.dragging == dragged) {
-                        float actualShift = dragged.getTop() - beforeTop;
-                        dragged.setTranslationY(dragged.getTranslationY() - (actualShift - approxShift));
-                    }
-                });
+
+        if (target == state.currentIndex) return;
+        state.currentIndex = target;
+
+        for (int i = 0; i < count; i++) {
+            if (i == state.startIndex) continue;
+            View sibling = container.getChildAt(i);
+            float shift = 0f;
+            if (state.startIndex < target && i > state.startIndex && i <= target) {
+                shift = -state.stepHeight;
+            } else if (state.startIndex > target && i >= target && i < state.startIndex) {
+                shift = state.stepHeight;
             }
+            sibling.animate().translationY(shift).setDuration(140).start();
         }
     }
 
@@ -113,13 +112,19 @@ final class DragSortHelper {
         state.startIndex = -1;
         state.currentIndex = -1;
         setParentIntercept(container, false);
-        view.setTranslationZ(0f);
-        view.animate().translationY(0f).scaleX(1f).scaleY(1f).alpha(1f).setDuration(140)
-                .withEndAction(() -> {
-                    if (from >= 0 && to >= 0 && from != to) {
-                        onReorder.accept(from, to);
-                    }
-                }).start();
+
+        for (int i = 0; i < container.getChildCount(); i++) {
+            View child = container.getChildAt(i);
+            child.animate().cancel();
+            child.setTranslationZ(0f);
+            child.setScaleX(1f);
+            child.setScaleY(1f);
+            child.setAlpha(1f);
+            child.setTranslationY(0f);
+        }
+        if (from >= 0 && to >= 0 && from != to) {
+            onReorder.accept(from, to);
+        }
     }
 
     private static int marginOf(View view) {
@@ -142,7 +147,8 @@ final class DragSortHelper {
         int startIndex = -1;
         int currentIndex = -1;
         float touchDownRawY;
-        float lastRawY;
-        float accumulatedShift;
+        float startRawY;
+        float startCenterY;
+        float stepHeight;
     }
 }

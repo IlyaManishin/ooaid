@@ -229,6 +229,18 @@ final class Ui {
 
     static void brand(LinearLayout parent, CharSequence title, Runnable settings) {
         Context context = parent.getContext();
+        View action = null;
+        if (settings != null) {
+            ImageButton settingsButton = iconButton(context, R.drawable.ic_ui_settings, R.string.profile_settings,
+                    R.color.ui_text, R.color.ui_card, settings);
+            tap(settingsButton, R.color.ui_card, 14, R.color.ui_border, settings);
+            action = settingsButton;
+        }
+        brandWithAction(parent, title, action);
+    }
+
+    static void brandWithAction(LinearLayout parent, CharSequence title, View action) {
+        Context context = parent.getContext();
         LinearLayout header = row(context);
         header.setMinimumHeight(dp(context, 48));
         ImageView logo = icon(context, R.drawable.ic_ui_strength, R.color.ui_green, 28);
@@ -237,13 +249,106 @@ final class Ui {
         TextView titleView = text(context, title, 24, R.color.ui_text, true);
         titleView.setGravity(Gravity.CENTER_VERTICAL);
         weight(header, titleView, 8);
-        if (settings != null) {
-            ImageButton settingsButton = iconButton(context, R.drawable.ic_ui_settings, R.string.profile_settings,
-                    R.color.ui_text, R.color.ui_card, settings);
-            tap(settingsButton, R.color.ui_card, 14, R.color.ui_border, settings);
-            header.addView(settingsButton);
+        if (action != null) {
+            header.addView(action);
         }
         block(parent, header, 12);
+    }
+
+    static TextView statusBadge(Context context, CharSequence label, int fillRes, int textRes, int strokeRes) {
+        TextView badge = text(context, label, 13, textRes, true);
+        pad(badge, 8, 3);
+        paper(badge, fillRes, 8, strokeRes);
+        return badge;
+    }
+
+    static LinearLayout warningBubble(Context context, CharSequence message) {
+        int pointerHeight = dp(context, 8);
+        int pointerHalf = dp(context, 7);
+        int pointerCenterOffset = dp(context, 14 + 12);
+        int corner = dp(context, 16);
+        int fillColor = color(context, R.color.ui_warning_fill);
+        int strokeColor = color(context, R.color.ui_warning_border);
+        android.graphics.Paint fillPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        fillPaint.setColor(fillColor);
+        fillPaint.setStyle(android.graphics.Paint.Style.FILL);
+        android.graphics.Paint strokePaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        strokePaint.setColor(strokeColor);
+        strokePaint.setStyle(android.graphics.Paint.Style.STROKE);
+        strokePaint.setStrokeWidth(dp(context, 1));
+        android.graphics.Path path = new android.graphics.Path();
+
+        LinearLayout bubble = new LinearLayout(context) {
+            @Override
+            protected void onDraw(android.graphics.Canvas canvas) {
+                float w = getWidth();
+                float h = getHeight();
+                float top = pointerHeight;
+                float strokeHalf = strokePaint.getStrokeWidth() / 2f;
+                float cx = w - pointerCenterOffset;
+                path.reset();
+                path.moveTo(corner, top);
+                path.lineTo(cx - pointerHalf, top);
+                path.lineTo(cx, strokeHalf);
+                path.lineTo(cx + pointerHalf, top);
+                path.lineTo(w - corner, top);
+                path.quadTo(w - strokeHalf, top, w - strokeHalf, top + corner);
+                path.lineTo(w - strokeHalf, h - corner);
+                path.quadTo(w - strokeHalf, h - strokeHalf, w - corner, h - strokeHalf);
+                path.lineTo(corner, h - strokeHalf);
+                path.quadTo(strokeHalf, h - strokeHalf, strokeHalf, h - corner);
+                path.lineTo(strokeHalf, top + corner);
+                path.quadTo(strokeHalf, top, corner, top);
+                path.close();
+                canvas.drawPath(path, fillPaint);
+                canvas.drawPath(path, strokePaint);
+            }
+        };
+        bubble.setOrientation(LinearLayout.VERTICAL);
+        bubble.setWillNotDraw(false);
+        bubble.setPaddingRelative(dp(context, 16), pointerHeight + dp(context, 10), dp(context, 16), dp(context, 10));
+        bubble.addView(text(context, message, 15, R.color.ui_text, false));
+        return bubble;
+    }
+
+    static TextView warningBadge(Context context) {
+        TextView alertBadge = new TextView(context);
+        alertBadge.setText("!");
+        alertBadge.setTextSize(15);
+        alertBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        alertBadge.setTextColor(0xFFFFFFFF);
+        alertBadge.setGravity(Gravity.CENTER);
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setShape(GradientDrawable.OVAL);
+        badgeBg.setColor(color(context, R.color.ui_warning_border));
+        alertBadge.setBackground(badgeBg);
+        alertBadge.setVisibility(View.GONE);
+        return alertBadge;
+    }
+
+    static void attachLengthWarning(EditText field, int maxLength, View alertBadge, View warningBubble,
+                                    java.util.function.Consumer<CharSequence> onChange) {
+        final boolean[] warningShown = {false};
+        limitLength(field, maxLength, () -> {
+            if (!warningShown[0]) {
+                warningShown[0] = true;
+                if (alertBadge != null) alertBadge.setVisibility(View.VISIBLE);
+                warningBubble.setVisibility(View.VISIBLE);
+            }
+        });
+        field.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+                if (onChange != null) onChange.accept(s);
+                if (warningShown[0] && Character.codePointCount(s, 0, s.length()) < maxLength) {
+                    warningShown[0] = false;
+                    if (alertBadge != null) alertBadge.setVisibility(View.GONE);
+                    warningBubble.setVisibility(View.GONE);
+                }
+            }
+        });
     }
 
     static android.widget.FrameLayout notchedContainer(LinearLayout parent, int labelRes, int radiusDp, View child, int gap) {

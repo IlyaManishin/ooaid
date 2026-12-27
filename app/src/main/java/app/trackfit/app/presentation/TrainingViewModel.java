@@ -55,6 +55,7 @@ public final class TrainingViewModel extends ViewModel {
                               List<String> leadingTypes, String exerciseSignature) {}
     public enum CalendarStatus {
         TODAY(R.string.cycle_today), LOCKED(R.string.cycle_locked), REST(R.string.day_rest),
+        REST_RUNNING(R.string.day_rest), REST_DONE(R.string.day_rest),
         PENDING(R.string.status_pending), RUNNING(R.string.status_running), COMPLETED(R.string.status_completed),
         INCOMPLETE(R.string.status_incomplete), SKIPPED(R.string.status_skipped);
 
@@ -63,7 +64,7 @@ public final class TrainingViewModel extends ViewModel {
         public int label() { return label; }
     }
 
-    public record CalendarCard(String date, String day, CalendarStatus marker) {}
+    public record CalendarCard(String date, String day, CalendarStatus marker, boolean active) {}
     public record HomeState(String program, List<CalendarCard> calendar, Mode mode, DayCard day,
                             String status, CalendarStatus statusMarker, int checked, Instant deadline) {}
     public record ExerciseCard(String id, String name, String type, String typeKey, String parameters, String note,
@@ -71,7 +72,10 @@ public final class TrainingViewModel extends ViewModel {
     public record DayCard(String id, String name, boolean work, int minutes, LocalTime autoStart,
                           List<ExerciseCard> exercises, List<String> leadingTypes, String exerciseSignature) {}
     public record DraftState(String name, List<DayCard> days) {}
-    public record ReportState(UUID id, boolean cycle, String message) {}
+    public record ReportState(UUID id, boolean cycle, String dayId, String dayName, WorkState.Result dayResult,
+                              int checked, int total, long elapsedSeconds,
+                              int cycleNumber, app.trackfit.domain.model.CycleOutcome cycleOutcome,
+                              String programId, List<String> leadingTypes, String exerciseSignature) {}
     public enum InputKind { TEXT, INTEGER, DECIMAL, DURATION, SIDE }
     public record FieldState(String key, int label, InputKind kind, boolean required, String value) {}
     public record ExerciseType(String key, int label) {}
@@ -143,15 +147,35 @@ public final class TrainingViewModel extends ViewModel {
         if (run == null) return new HomeState("", java.util.Collections.emptyList(), Mode.NO_PROGRAM, null, "",
                 null, 0, null);
         LocalDate today = time.now().atZone(time.zone()).toLocalDate();
-        DaySlot current = null;
+        DaySlot runningSlot = null;
+        DaySlot todaySlot = null;
+        for (DaySlot slot : run.phase().slots()) {
+            if (slot.work() instanceof WorkState.Running && runningSlot == null) runningSlot = slot;
+            if (today.equals(slot.date())) todaySlot = slot;
+        }
+        DaySlot current = runningSlot != null ? runningSlot : todaySlot;
         List<CalendarCard> calendar = new ArrayList<>();
         for (DaySlot slot : run.phase().slots()) {
             CycleDay day = run.program().days().get(slot.dayIndex());
-            CalendarStatus marker = slot.date().equals(today) ? CalendarStatus.TODAY
-                    : slot.date().isAfter(today) ? CalendarStatus.LOCKED
-                    : slot.work() == null ? CalendarStatus.REST : calendarStatus(slot.work().status());
-            calendar.add(new CalendarCard(slot.date().format(DateTimeFormatter.ofPattern("dd.MM")), name(day), marker));
-            if (today.equals(slot.date())) current = slot;
+            boolean active = current != null && slot.date().equals(current.date());
+            CalendarStatus marker;
+            if (slot.work() == null) {
+                marker = slot.date().isAfter(today) ? CalendarStatus.LOCKED
+                        : slot.date().equals(today) ? CalendarStatus.REST_RUNNING
+                        : CalendarStatus.REST_DONE;
+            } else if (slot.work() instanceof WorkState.Running) {
+                marker = CalendarStatus.RUNNING;
+            } else if (slot.work() instanceof WorkState.Closed) {
+                marker = calendarStatus(slot.work().status());
+            } else if (slot.date().equals(today)) {
+                marker = CalendarStatus.TODAY;
+            } else if (slot.date().isAfter(today)) {
+                marker = CalendarStatus.LOCKED;
+            } else {
+                marker = calendarStatus(slot.work().status());
+            }
+            calendar.add(new CalendarCard(slot.date().format(DateTimeFormatter.ofPattern("dd.MM")),
+                    name(day), marker, active));
         }
         if (current == null) {
             return new HomeState(run.program().name(), calendar, Mode.WAITING, null, "", null, 0, null);
@@ -176,20 +200,50 @@ public final class TrainingViewModel extends ViewModel {
     }
 
     public ReportState nextReport() {
+        var run = state.run();
         for (Report report : state.reports()) {
             if (report.viewed()) continue;
             if (report instanceof Report.Day day) {
-                WorkState.Status status = WorkState.Status.valueOf(day.result().name());
-                return new ReportState(day.id(), false, text(R.string.report_day, day.dayName(),
-                        text(statusLabel(status)), day.checked(), day.total()));
+                long elapsed = 0;
+                String dayId = "";
+                List<String> leading = java.util.Collections.emptyList();
+                String signature = "";
+                if (run != null) {
+                    for (DaySlot slot : run.phase().slots()) {
+                        if (!slot.date().equals(day.date())) continue;
+                        if (slot.work() instanceof WorkState.Closed closed) {
+                            Session session = closed.session();
+                            if (session != null) {
+                                elapsed = Math.max(0, Duration.between(session.startedAt(), closed.closedAt()).getSeconds());
+                            }
+                        }
+                        DayCard card = day(run.program().days().get(slot.dayIndex()), null);
+                        dayId = card.id();
+                        leading = card.leadingTypes();
+                        signature = card.exerciseSignature();
+                        break;
+                    }
+                }
+                return new ReportState(day.id(), false, dayId, day.dayName(), day.result(),
+                        day.checked(), day.total(), elapsed, 0, null,
+                        run == null ? null : run.program().id().value().toString(), leading, signature);
             }
             if (report instanceof Report.Cycle cycle) {
-                int outcome = switch (cycle.outcome()) {
-                    case FULL_SUCCESS -> R.string.cycle_success;
-                    case PARTIAL_SUCCESS -> R.string.cycle_partial;
-                    case FULL_FAILURE -> R.string.cycle_failure;
-                };
-                return new ReportState(cycle.id(), true, text(R.string.report_cycle, cycle.cycleNumber(), text(outcome)));
+                String programId = run == null ? null : run.program().id().value().toString();
+                List<String> leading = java.util.Collections.emptyList();
+                String signature = "";
+                if (run != null) {
+                    for (var summary : catalog) {
+                        if (summary.id().equals(run.program().id())) {
+                            leading = summary.leadingTypes().stream().map(Enum::name)
+                                    .collect(java.util.stream.Collectors.toList());
+                            signature = summary.exerciseSignature();
+                            break;
+                        }
+                    }
+                }
+                return new ReportState(cycle.id(), true, "", "", null, 0, 0, 0,
+                        cycle.cycleNumber(), cycle.outcome(), programId, leading, signature);
             }
         }
         return null;
@@ -225,6 +279,10 @@ public final class TrainingViewModel extends ViewModel {
 
     public void checkExercise(String id, Consumer<String> error) {
         complete(training.checkExercise(new ExerciseId(UUID.fromString(id))), error, ignored -> {});
+    }
+
+    public void uncheckExercise(String id, Consumer<String> error) {
+        complete(training.uncheckExercise(new ExerciseId(UUID.fromString(id))), error, ignored -> {});
     }
 
     public void dismissReport(UUID id, Consumer<String> error) {
@@ -540,10 +598,6 @@ public final class TrainingViewModel extends ViewModel {
             case INCOMPLETE -> CalendarStatus.INCOMPLETE;
             case SKIPPED -> CalendarStatus.SKIPPED;
         };
-    }
-
-    private static int statusLabel(WorkState.Status status) {
-        return calendarStatus(status).label();
     }
 
     private static int fieldLabel(ExerciseSpecs.Field field) {

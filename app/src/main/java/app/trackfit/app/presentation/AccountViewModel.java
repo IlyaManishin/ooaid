@@ -34,6 +34,7 @@ import javax.inject.Inject;
 @HiltViewModel
 public final class AccountViewModel extends ViewModel {
     public static final int MAX_PROFILE_NAME_LENGTH = Profile.MAX_NAME_LENGTH;
+    public static final int MAX_EXERCISE_NAME_LENGTH = PersonalRecord.MAX_EXERCISE_LENGTH;
 
     public record Parameter(String name, String value) {}
     public record Record(UUID id, String exercise, LocalDate date, List<Parameter> parameters) {}
@@ -260,13 +261,18 @@ public final class AccountViewModel extends ViewModel {
                 case FUTURE_BIRTHDAY -> R.string.profile_future_birthday;
                 case PROFILE_NAME_TOO_LONG -> R.string.profile_name_too_long;
                 case EMPTY_EXERCISE -> R.string.record_need_exercise;
+                case EXERCISE_TOO_LONG -> R.string.record_exercise_too_long;
                 case NO_PARAMETERS -> R.string.record_need_at_least_one_parameter;
                 case INVALID_PARAMETER -> R.string.record_need_parameter;
                 case RECORD_MISSING -> R.string.record_missing;
                 case STORAGE -> R.string.error_storage;
             };
-            failure.accept(problem == AccountController.Error.PROFILE_NAME_TOO_LONG
-                    ? app.getString(message, MAX_PROFILE_NAME_LENGTH) : app.getString(message));
+            String formatted = switch (problem) {
+                case PROFILE_NAME_TOO_LONG -> app.getString(message, MAX_PROFILE_NAME_LENGTH);
+                case EXERCISE_TOO_LONG -> app.getString(message, MAX_EXERCISE_NAME_LENGTH);
+                default -> app.getString(message);
+            };
+            failure.accept(formatted);
         });
     }
 

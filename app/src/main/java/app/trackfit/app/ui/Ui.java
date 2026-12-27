@@ -190,9 +190,20 @@ final class Ui {
             if (start == end) return null;
             int current = Character.codePointCount(dest, 0, dest.length());
             int replaced = Character.codePointCount(dest, first, last);
-            int available = Math.max(max, current) - (current - replaced);
+            int available = Math.max(0, max - (current - replaced));
             if (Character.codePointCount(source, start, end) <= available) return null;
-            field.post(onLimit);
+            field.post(() -> {
+                android.text.Editable text = field.getText();
+                if (field.hasFocus() && text != null
+                        && Character.codePointCount(text, 0, text.length()) >= max) {
+                    android.view.inputmethod.BaseInputConnection.removeComposingSpans(text);
+                    var imm = (android.view.inputmethod.InputMethodManager) field.getContext()
+                            .getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null) imm.restartInput(field);
+                }
+                if (onLimit != null) onLimit.run();
+            });
+            if (available == 0) return "";
             return source.subSequence(start, Character.offsetByCodePoints(source, start, available));
         }});
     }
@@ -257,9 +268,83 @@ final class Ui {
 
     static TextView statusBadge(Context context, CharSequence label, int fillRes, int textRes, int strokeRes) {
         TextView badge = text(context, label, 13, textRes, true);
+        badge.setSingleLine(true);
+        badge.setMaxLines(1);
         pad(badge, 8, 3);
         paper(badge, fillRes, 8, strokeRes);
         return badge;
+    }
+
+    static android.view.ViewGroup titleBadgeRow(Context context, TextView title, View badge, int gapDp) {
+        int gap = dp(context, gapDp);
+        android.view.ViewGroup row = new android.view.ViewGroup(context) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                int padStart = getPaddingStart();
+                int padEnd = getPaddingEnd();
+                int padTop = getPaddingTop();
+                int padBottom = getPaddingBottom();
+                int padH = padStart + padEnd;
+                int padV = padTop + padBottom;
+                int totalWidth = MeasureSpec.getSize(widthMeasureSpec);
+                int widthMode = MeasureSpec.getMode(widthMeasureSpec);
+                int specUnspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+
+                if (badge == null) {
+                    int availableW = widthMode == MeasureSpec.UNSPECIFIED
+                            ? Integer.MAX_VALUE : Math.max(0, totalWidth - padH);
+                    int titleWidthSpec = widthMode == MeasureSpec.UNSPECIFIED
+                            ? specUnspecified
+                            : MeasureSpec.makeMeasureSpec(availableW,
+                                    widthMode == MeasureSpec.EXACTLY ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST);
+                    title.measure(titleWidthSpec, specUnspecified);
+                    int desiredW = title.getMeasuredWidth() + padH;
+                    int desiredH = title.getMeasuredHeight() + padV;
+                    setMeasuredDimension(
+                            resolveSize(widthMode == MeasureSpec.EXACTLY ? totalWidth : desiredW, widthMeasureSpec),
+                            resolveSize(desiredH, heightMeasureSpec));
+                    return;
+                }
+
+                badge.measure(specUnspecified, specUnspecified);
+                int badgeW = badge.getMeasuredWidth();
+                int badgeH = badge.getMeasuredHeight();
+                int availableForTitle = widthMode == MeasureSpec.UNSPECIFIED
+                        ? Integer.MAX_VALUE
+                        : Math.max(0, totalWidth - padH - gap - badgeW);
+                int titleWidthSpec = widthMode == MeasureSpec.UNSPECIFIED
+                        ? specUnspecified
+                        : MeasureSpec.makeMeasureSpec(availableForTitle, MeasureSpec.AT_MOST);
+                title.measure(titleWidthSpec, specUnspecified);
+                int desiredW = padH + title.getMeasuredWidth() + gap + badgeW;
+                int desiredH = padV + Math.max(title.getMeasuredHeight(), badgeH);
+                setMeasuredDimension(
+                        resolveSize(widthMode == MeasureSpec.EXACTLY ? totalWidth : desiredW, widthMeasureSpec),
+                        resolveSize(desiredH, heightMeasureSpec));
+            }
+
+            @Override
+            protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                int padLeft = getPaddingLeft();
+                int padTop = getPaddingTop();
+                int titleW = title.getMeasuredWidth();
+                int titleH = title.getMeasuredHeight();
+                title.layout(padLeft, padTop, padLeft + titleW, padTop + titleH);
+                if (badge == null) return;
+                int badgeW = badge.getMeasuredWidth();
+                int badgeH = badge.getMeasuredHeight();
+                android.text.Layout layout = title.getLayout();
+                int line1Center = layout != null && layout.getLineCount() > 0
+                        ? (layout.getLineTop(0) + layout.getLineBottom(0)) / 2
+                        : titleH / 2;
+                int badgeTop = padTop + Math.max(0, line1Center - badgeH / 2);
+                int badgeLeft = padLeft + titleW + gap;
+                badge.layout(badgeLeft, badgeTop, badgeLeft + badgeW, badgeTop + badgeH);
+            }
+        };
+        row.addView(title);
+        if (badge != null) row.addView(badge);
+        return row;
     }
 
     static LinearLayout warningBubble(Context context, CharSequence message) {
@@ -329,23 +414,29 @@ final class Ui {
     static void attachLengthWarning(EditText field, int maxLength, View alertBadge, View warningBubble,
                                     java.util.function.Consumer<CharSequence> onChange) {
         final boolean[] warningShown = {false};
-        limitLength(field, maxLength, () -> {
+        Runnable show = () -> {
             if (!warningShown[0]) {
                 warningShown[0] = true;
                 if (alertBadge != null) alertBadge.setVisibility(View.VISIBLE);
                 warningBubble.setVisibility(View.VISIBLE);
             }
-        });
+        };
+        Runnable hide = () -> {
+            if (warningShown[0]) {
+                warningShown[0] = false;
+                if (alertBadge != null) alertBadge.setVisibility(View.GONE);
+                warningBubble.setVisibility(View.GONE);
+            }
+        };
+        limitLength(field, maxLength, show);
         field.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
             @Override
             public void afterTextChanged(android.text.Editable s) {
                 if (onChange != null) onChange.accept(s);
-                if (warningShown[0] && Character.codePointCount(s, 0, s.length()) < maxLength) {
-                    warningShown[0] = false;
-                    if (alertBadge != null) alertBadge.setVisibility(View.GONE);
-                    warningBubble.setVisibility(View.GONE);
+                if (Character.codePointCount(s, 0, s.length()) < maxLength) {
+                    hide.run();
                 }
             }
         });
@@ -395,7 +486,9 @@ final class Ui {
             }
         };
         container.setWillNotDraw(false);
-        var childParams = new android.widget.FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+        int childHeight = child.getLayoutParams() != null && child.getLayoutParams().height > 0
+                ? child.getLayoutParams().height : WRAP_CONTENT;
+        var childParams = new android.widget.FrameLayout.LayoutParams(MATCH_PARENT, childHeight);
         childParams.topMargin = topOffset;
         container.addView(child, childParams);
         var labelParams = new android.widget.FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT);

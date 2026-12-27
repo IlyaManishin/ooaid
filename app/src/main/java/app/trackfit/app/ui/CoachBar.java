@@ -1,14 +1,14 @@
 package app.trackfit.app.ui;
 
 import android.content.Context;
+import android.text.TextUtils;
 import android.transition.ChangeBounds;
 import android.transition.Fade;
 import android.transition.TransitionManager;
 import android.transition.TransitionSet;
+import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.ImageButton;
-import android.widget.ImageView;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import app.trackfit.app.R;
@@ -19,66 +19,100 @@ final class CoachBar {
 
     private static final class Holder {
         final String coachId;
+        final LinearLayout card;
         final TextView line;
-        final ImageButton close;
-        final ImageView expand;
+        final LinearLayout profileBlock;
 
-        Holder(String coachId, TextView line, ImageButton close, ImageView expand) {
+        Holder(String coachId, LinearLayout card, TextView line, LinearLayout profileBlock) {
             this.coachId = coachId;
+            this.card = card;
             this.line = line;
-            this.close = close;
-            this.expand = expand;
+            this.profileBlock = profileBlock;
         }
     }
 
-    static void render(LinearLayout area, CoachViewModel.State state, Runnable dismiss, Runnable replay) {
+    static void render(FrameLayout overlay, CoachViewModel.State state, Runnable dismiss, Runnable replay) {
         boolean selected = state != null && state.selected() != null;
         if (!selected) {
-            area.setVisibility(View.GONE);
-            area.removeAllViews();
-            area.setTag(null);
+            overlay.setVisibility(View.GONE);
+            overlay.removeAllViews();
+            overlay.setTag(null);
             return;
         }
-        area.setVisibility(View.VISIBLE);
+        overlay.setVisibility(View.VISIBLE);
 
-        Context context = area.getContext();
-        boolean hasLine = state.line() != null;
-        Holder holder = area.getTag() instanceof Holder existing && existing.coachId.equals(state.selected().id())
+        Context context = overlay.getContext();
+        boolean hasLine = state.line() != null && !state.line().isEmpty();
+        Holder holder = overlay.getTag() instanceof Holder existing
+                && existing.coachId.equals(state.selected().id())
                 ? existing : null;
 
         if (holder == null) {
-            area.removeAllViews();
-            Ui.pad(area, 10, 4);
-            area.addView(CoachAvatar.create(context, state.selected(), 38, R.color.ui_violet, R.color.ui_lilac));
-            LinearLayout copy = Ui.column(context);
-            Ui.pad(copy, 10, 4);
-            copy.addView(Ui.text(context, state.selected().name(), 15, R.color.ui_text, true));
+            overlay.removeAllViews();
+            LinearLayout card = Ui.row(context);
+            card.setGravity(Gravity.TOP);
+            Ui.pad(card, 8, 8);
+            card.setElevation(Ui.dp(context, 4));
+
             TextView lineView = Ui.text(context, "", 14, R.color.ui_muted, false);
-            copy.addView(lineView);
-            Ui.weight(area, copy, 0);
-            ImageButton closeButton = Ui.iconButton(context, R.drawable.ic_ui_close, R.string.close,
-                    R.color.ui_muted, R.color.ui_card, dismiss);
-            ImageView expandIcon = Ui.icon(context, R.drawable.ic_ui_expand, R.color.ui_muted, 22);
-            area.addView(closeButton);
-            area.addView(expandIcon);
-            holder = new Holder(state.selected().id(), lineView, closeButton, expandIcon);
-            area.setTag(holder);
-        } else if (area.isLaidOut() && area.getParent() instanceof ViewGroup parent) {
-            boolean wasVisible = holder.line.getVisibility() == View.VISIBLE;
-            if (wasVisible != hasLine) {
+            lineView.setLineSpacing(0f, 1.15f);
+            var lineParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            lineParams.setMarginStart(Ui.dp(context, 6));
+            lineParams.setMarginEnd(Ui.dp(context, 10));
+            lineParams.topMargin = Ui.dp(context, 4);
+            lineParams.bottomMargin = Ui.dp(context, 4);
+            lineView.setVisibility(View.GONE);
+            card.addView(lineView, lineParams);
+
+            LinearLayout profileBlock = Ui.column(context);
+            profileBlock.setGravity(Gravity.CENTER_HORIZONTAL);
+            profileBlock.addView(CoachAvatar.create(context, state.selected(), 44,
+                    R.color.ui_violet, R.color.ui_lilac));
+            TextView nameView = Ui.text(context, state.selected().name(), 12, R.color.ui_text, true);
+            nameView.setSingleLine(true);
+            nameView.setEllipsize(TextUtils.TruncateAt.END);
+            nameView.setMaxWidth(Ui.dp(context, 60));
+            nameView.setGravity(Gravity.CENTER_HORIZONTAL);
+            var nameParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            nameParams.topMargin = Ui.dp(context, 4);
+            profileBlock.addView(nameView, nameParams);
+
+            var profileParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            profileParams.gravity = Gravity.TOP;
+            card.addView(profileBlock, profileParams);
+
+            overlay.addView(card, widgetLayoutParams(context, false));
+            holder = new Holder(state.selected().id(), card, lineView, profileBlock);
+            overlay.setTag(holder);
+        } else if (holder.card.isLaidOut()) {
+            boolean wasExpanded = holder.line.getVisibility() == View.VISIBLE;
+            if (wasExpanded != hasLine) {
                 TransitionSet transition = new TransitionSet()
                         .setOrdering(TransitionSet.ORDERING_TOGETHER)
-                        .addTransition(new ChangeBounds().setDuration(250))
-                        .addTransition(new Fade(Fade.OUT).setDuration(180))
-                        .addTransition(new Fade(Fade.IN).setDuration(220));
-                TransitionManager.beginDelayedTransition(parent, transition);
+                        .addTransition(new ChangeBounds().setDuration(240))
+                        .addTransition(new Fade(Fade.OUT).setDuration(140))
+                        .addTransition(new Fade(Fade.IN).setDuration(200));
+                TransitionManager.beginDelayedTransition(overlay, transition);
             }
         }
 
         holder.line.setText(hasLine ? state.line() : "");
         holder.line.setVisibility(hasLine ? View.VISIBLE : View.GONE);
-        holder.close.setVisibility(hasLine ? View.VISIBLE : View.GONE);
-        holder.expand.setVisibility(hasLine ? View.GONE : View.VISIBLE);
-        Ui.tap(area, R.color.ui_card, 18, R.color.ui_border, hasLine ? dismiss : replay);
+        holder.card.setLayoutParams(widgetLayoutParams(context, hasLine));
+        Ui.tap(holder.card, R.color.ui_card, 16, R.color.ui_border, hasLine ? dismiss : replay);
+    }
+
+    private static FrameLayout.LayoutParams widgetLayoutParams(Context context, boolean expanded) {
+        int marginH = Ui.dp(context, 16);
+        int marginBottom = Ui.dp(context, 104);
+        int width = expanded ? FrameLayout.LayoutParams.MATCH_PARENT : FrameLayout.LayoutParams.WRAP_CONTENT;
+        var params = new FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.END);
+        params.setMarginStart(marginH);
+        params.setMarginEnd(marginH);
+        params.bottomMargin = marginBottom;
+        return params;
     }
 }

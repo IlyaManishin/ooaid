@@ -105,7 +105,7 @@ public class MainActivitySmokeTest {
             click(activity, activity.getString(R.string.save));
             waitFor(activity, activity.getString(R.string.programs_description));
             click(activity, "Cycle check");
-            clickDialog(activity.getString(R.string.program_start));
+            clickDialog(activity.getString(R.string.start_day_action));
             click(activity, activity.getString(R.string.workout_start));
             click(activity, "Squat");
             String progress = activity.getString(R.string.workout_running, 1, 1);

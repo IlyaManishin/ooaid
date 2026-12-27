@@ -101,6 +101,23 @@ public final class TrainingEngine {
         });
     }
 
+    public static EngineResult uncheckExercise(TrainingState state, ExerciseId exerciseId,
+                                               Instant now, ZoneId zone, LogFacts facts) {
+        return command(state, now, zone, facts, transition -> {
+            int index = transition.workIndex();
+            if (index < 0) return;
+            DaySlot slot = transition.slot(index);
+            if (!(slot.work() instanceof WorkState.Running running)) {
+                transition.reject(SESSION_NOT_RUNNING);
+            } else if (transition.work(slot).exercises().stream().noneMatch(e -> e.id().equals(exerciseId))) {
+                transition.reject(UNKNOWN_EXERCISE);
+            } else if (running.session().checked().containsKey(exerciseId)) {
+                transition.replaceSlot(index, slot.withWork(new WorkState.Running(running.autoStartEnabled(),
+                        running.session().withoutCheck(exerciseId))));
+            }
+        });
+    }
+
     public static EngineResult finishWorkout(TrainingState state, Instant now, ZoneId zone, LogFacts facts) {
         return command(state, now, zone, facts, transition -> {
             int index = transition.workIndex();
@@ -202,11 +219,8 @@ public final class TrainingEngine {
 
     private static Session openSession(CycleDay.Work work, LocalDate date, Instant start,
                                        StartKind kind, ZoneId zone) {
-        Instant midnight = midnight(date.plusDays(1), zone);
         Instant durationEnd = start.plus(work.durationMinutes(), ChronoUnit.MINUTES);
-        boolean beforeMidnight = durationEnd.isBefore(midnight);
-        return new Session(start, kind, beforeMidnight ? durationEnd : midnight,
-                beforeMidnight ? CloseReason.DEADLINE : CloseReason.MIDNIGHT, Collections.emptyMap());
+        return new Session(start, kind, durationEnd, CloseReason.DEADLINE, Collections.emptyMap());
     }
 
     private static Instant midnight(LocalDate date, ZoneId zone) {
@@ -247,23 +261,39 @@ public final class TrainingEngine {
         private void reconcileRun() {
             if (!(run.phase() instanceof CyclePhase.InProgress inProgress)) return;
             List<DaySlot> slots = new ArrayList<>(inProgress.slots().size());
+            Instant activeUntil = null;
             for (DaySlot slot : inProgress.slots()) {
-                slots.add(reconcileSlot(slot));
+                DaySlot reconciled = reconcileSlot(slot, activeUntil);
+                slots.add(reconciled);
+                if (reconciled.work() instanceof WorkState.Running) {
+                    activeUntil = Instant.MAX;
+                } else if (reconciled.work() instanceof WorkState.Closed closed && closed.session() != null) {
+                    Instant closedAt = closed.closedAt();
+                    if (activeUntil == null || closedAt.isAfter(activeUntil)) {
+                        activeUntil = closedAt;
+                    }
+                }
             }
             finishReconciliation(slots);
         }
 
-        private DaySlot reconcileSlot(DaySlot slot) {
+        private DaySlot reconcileSlot(DaySlot slot, Instant activeUntil) {
             if (slot.work() instanceof WorkState.NotStarted pending && !slot.date().isAfter(today)) {
                 CycleDay.Work work = work(slot);
                 if (pending.autoStartEnabled() && work.autoStart() != null) {
                     Instant start = autoStart(slot.date(), work, zone);
                     if (!start.isAfter(now)) {
-                        Session session = openSession(work, slot.date(), start, StartKind.AUTO, zone);
-                        slot = slot.withWork(new WorkState.Running(true, session));
+                        if (activeUntil != null && start.isBefore(activeUntil)) {
+                            slot = slot.withWork(new WorkState.NotStarted(false));
+                        } else {
+                            Session session = openSession(work, slot.date(), start, StartKind.AUTO, zone);
+                            slot = slot.withWork(new WorkState.Running(true, session));
+                        }
                     }
                 }
-                if (slot.work() instanceof WorkState.NotStarted && slot.date().isBefore(today)) {
+                if (slot.work() instanceof WorkState.NotStarted
+                        && slot.date().isBefore(today)
+                        && !Instant.MAX.equals(activeUntil)) {
                     return close(slot, null, midnight(slot.date().plusDays(1), zone), CloseReason.MIDNIGHT);
                 }
             }
@@ -346,6 +376,9 @@ public final class TrainingEngine {
                 reject(CLOCK_ROLLBACK);
             } else if (run.phase() instanceof CyclePhase.InProgress phase) {
                 List<DaySlot> slots = phase.slots();
+                for (int i = 0; i < slots.size(); i++) {
+                    if (slots.get(i).work() instanceof WorkState.Running) return i;
+                }
                 for (int i = 0; i < slots.size(); i++) {
                     DaySlot slot = slots.get(i);
                     if (today.equals(slot.date()) && slot.work() != null) return i;

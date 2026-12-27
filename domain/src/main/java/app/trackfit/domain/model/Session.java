@@ -19,4 +19,10 @@ public record Session(Instant startedAt, StartKind startKind, Instant deadlineAt
         updated.put(exerciseId, at);
         return new Session(startedAt, startKind, deadlineAt, timeoutReason, updated);
     }
+
+    public Session withoutCheck(ExerciseId exerciseId) {
+        Map<ExerciseId, Instant> updated = new LinkedHashMap<>(checked);
+        updated.remove(exerciseId);
+        return new Session(startedAt, startKind, deadlineAt, timeoutReason, updated);
+    }
 }

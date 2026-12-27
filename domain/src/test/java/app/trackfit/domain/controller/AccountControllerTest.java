@@ -103,6 +103,16 @@ public class AccountControllerTest {
         assertEquals(maximum, store.loadProfile().name());
     }
 
+    @Test
+    public void limitsRecordExerciseNameByUnicodeCodePoints() {
+        var parameters = List.of(new PersonalRecord.Parameter("Weight", "100 kg"));
+        String maximum = "Ж".repeat(PersonalRecord.MAX_EXERCISE_LENGTH);
+        assertTrue(controller.saveRecord(null, maximum, parameters).join().saved());
+        assertEquals(AccountController.Error.EXERCISE_TOO_LONG,
+                controller.saveRecord(null, maximum + "x", parameters).join().error());
+        assertEquals(maximum, store.records().get(0).exercise());
+    }
+
     private static final class TestTime implements TimeSource {
         Instant now = Instant.parse("2026-11-24T10:00:00Z");
         @Override public Instant now() { return now; }

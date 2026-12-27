@@ -17,7 +17,7 @@ import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
 public final class AccountController {
-    public enum Error { STORAGE, FUTURE_BIRTHDAY, PROFILE_NAME_TOO_LONG, EMPTY_EXERCISE, NO_PARAMETERS, INVALID_PARAMETER, RECORD_MISSING }
+    public enum Error { STORAGE, FUTURE_BIRTHDAY, PROFILE_NAME_TOO_LONG, EMPTY_EXERCISE, EXERCISE_TOO_LONG, NO_PARAMETERS, INVALID_PARAMETER, RECORD_MISSING }
     public record Result(Error error) {
         public boolean saved() { return error == null; }
     }
@@ -61,7 +61,8 @@ public final class AccountController {
 
     public CompletableFuture<Result> saveRecord(UUID id, String exercise, List<PersonalRecord.Parameter> parameters) {
         return submit(() -> {
-            if (exercise.trim().isEmpty()) return Error.EMPTY_EXERCISE;
+            String trimmedExercise = exercise.trim();
+            if (trimmedExercise.isEmpty()) return Error.EMPTY_EXERCISE;
             if (parameters.isEmpty()) return Error.NO_PARAMETERS;
             List<PersonalRecord.Parameter> normalized = new ArrayList<>();
             for (var parameter : parameters) {
@@ -73,7 +74,10 @@ public final class AccountController {
             return transactions.inTransaction(() -> {
                 PersonalRecord previous = id == null ? null : records.findRecord(id);
                 if (id != null && previous == null) return Error.RECORD_MISSING;
-                String trimmedExercise = exercise.trim();
+                if (trimmedExercise.codePointCount(0, trimmedExercise.length()) > PersonalRecord.MAX_EXERCISE_LENGTH
+                        && (previous == null || !previous.exercise().equals(trimmedExercise))) {
+                    return Error.EXERCISE_TOO_LONG;
+                }
                 boolean changed = previous == null
                         || !previous.exercise().equals(trimmedExercise)
                         || !previous.parameters().equals(normalized);

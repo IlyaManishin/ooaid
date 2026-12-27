@@ -52,7 +52,6 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
     private CoachViewModel coach;
     private LinearLayout content;
     private LinearLayout footer;
-    private LinearLayout coachBar;
     private TextView coachName;
     private ImageView editorAvatar;
     private View avatarHintView;
@@ -128,7 +127,6 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
     public void onDestroyView() {
         content = null;
         footer = null;
-        coachBar = null;
         coachName = null;
         editorAvatar = null;
         avatarHintView = null;
@@ -148,7 +146,6 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         }
         content.removeAllViews();
         footer.removeAllViews();
-        coachBar = null;
         coachName = null;
         switch (page) {
             case "profile" -> showProfile(state.profile());
@@ -220,7 +217,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         Ui.pad(edit, 12, 8);
         Ui.tap(edit, R.color.ui_blue, 14, R.color.ui_border, openEditor);
         edit.addView(Ui.icon(context, R.drawable.ic_ui_edit, R.color.ui_ocean, 22));
-        TextView label = Ui.text(context, getString(R.string.profile_edit), 15, R.color.ui_ocean, true);
+        TextView label = Ui.text(context, getString(R.string.profile_edit), 16, R.color.ui_ocean, true);
         label.setGravity(Gravity.CENTER_VERTICAL);
         Ui.pad(label, 10, 0);
         Ui.weight(edit, label, 0);
@@ -233,7 +230,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         LinearLayout row = Ui.row(context);
         row.setMinimumHeight(dp(38));
         row.setPaddingRelative(dp(10), dp(4), dp(10), dp(4));
-        Ui.paper(row, R.color.ui_neutral, 10, 0);
+        Ui.paper(row, R.color.ui_card, 10, R.color.ui_border);
         row.addView(Ui.icon(context, icon, R.color.ui_muted, 18));
         TextView value = Ui.text(context, label, 14, R.color.ui_text, false);
         value.setSingleLine(true);
@@ -249,7 +246,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         LinearLayout row = Ui.row(context);
         row.setMinimumHeight(dp(38));
         row.setPaddingRelative(dp(10), dp(4), dp(10), dp(4));
-        Ui.tap(row, R.color.ui_neutral, 10, 0, open);
+        Ui.tap(row, R.color.ui_card, 10, R.color.ui_border, open);
         row.addView(Ui.icon(context, R.drawable.ic_tab_coach, R.color.ui_muted, 18));
         TextView value = Ui.text(context, label, 14, R.color.ui_text, false);
         value.setSingleLine(true);
@@ -356,48 +353,20 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         Ui.weight(nameInputRow, name, 4);
         profileNameField = name;
 
-        TextView alertBadge = new TextView(context);
-        alertBadge.setText("!");
-        alertBadge.setTextSize(15);
-        alertBadge.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        alertBadge.setTextColor(0xFFFFFFFF);
-        alertBadge.setGravity(Gravity.CENTER);
-        var badgeBg = new android.graphics.drawable.GradientDrawable();
-        badgeBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        badgeBg.setColor(Ui.color(context, R.color.ui_warning_border));
-        alertBadge.setBackground(badgeBg);
-        alertBadge.setVisibility(View.GONE);
+        TextView alertBadge = Ui.warningBadge(context);
         var badgeParams = new LinearLayout.LayoutParams(dp(24), dp(24));
         badgeParams.setMarginEnd(dp(14));
         nameInputRow.addView(alertBadge, badgeParams);
         Ui.notchedContainer(nameBlock, R.string.profile_name, 22, nameInputRow, 0);
 
-        LinearLayout warningBubble = createNameWarningBubble(context);
+        LinearLayout warningBubble = Ui.warningBubble(context,
+                getString(R.string.profile_name_too_long, AccountViewModel.MAX_PROFILE_NAME_LENGTH));
         warningBubble.setVisibility(View.GONE);
         Ui.block(nameBlock, warningBubble, 0);
         Ui.block(content, nameBlock, 16);
 
-        final boolean[] warningShown = {false};
-        Ui.limitLength(name, AccountViewModel.MAX_PROFILE_NAME_LENGTH, () -> {
-            if (!warningShown[0]) {
-                warningShown[0] = true;
-                alertBadge.setVisibility(View.VISIBLE);
-                warningBubble.setVisibility(View.VISIBLE);
-            }
-        });
-        name.addTextChangedListener(new android.text.TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
-            @Override
-            public void afterTextChanged(android.text.Editable s) {
-                draftName = s.toString();
-                if (warningShown[0] && Character.codePointCount(s, 0, s.length()) < AccountViewModel.MAX_PROFILE_NAME_LENGTH) {
-                    warningShown[0] = false;
-                    alertBadge.setVisibility(View.GONE);
-                    warningBubble.setVisibility(View.GONE);
-                }
-            }
-        });
+        Ui.attachLengthWarning(name, AccountViewModel.MAX_PROFILE_NAME_LENGTH, alertBadge, warningBubble,
+                s -> draftName = s.toString());
 
         FrameLayout sexRow = buildGenderToggle(context);
         Ui.notchedContainer(content, R.string.profile_sex, 22, sexRow, 16);
@@ -687,56 +656,6 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         return container;
     }
 
-    private LinearLayout createNameWarningBubble(Context context) {
-        int pointerHeight = dp(8);
-        int pointerHalf = dp(7);
-        int pointerCenterOffset = dp(14 + 12);
-        int corner = dp(16);
-        int fillColor = Ui.color(context, R.color.ui_warning_fill);
-        int strokeColor = Ui.color(context, R.color.ui_warning_border);
-        android.graphics.Paint fillPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        fillPaint.setColor(fillColor);
-        fillPaint.setStyle(android.graphics.Paint.Style.FILL);
-        android.graphics.Paint strokePaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        strokePaint.setColor(strokeColor);
-        strokePaint.setStyle(android.graphics.Paint.Style.STROKE);
-        strokePaint.setStrokeWidth(dp(1));
-        android.graphics.Path path = new android.graphics.Path();
-
-        LinearLayout bubble = new LinearLayout(context) {
-            @Override
-            protected void onDraw(android.graphics.Canvas canvas) {
-                float w = getWidth();
-                float h = getHeight();
-                float top = pointerHeight;
-                float strokeHalf = strokePaint.getStrokeWidth() / 2f;
-                float cx = w - pointerCenterOffset;
-                path.reset();
-                path.moveTo(corner, top);
-                path.lineTo(cx - pointerHalf, top);
-                path.lineTo(cx, strokeHalf);
-                path.lineTo(cx + pointerHalf, top);
-                path.lineTo(w - corner, top);
-                path.quadTo(w - strokeHalf, top, w - strokeHalf, top + corner);
-                path.lineTo(w - strokeHalf, h - corner);
-                path.quadTo(w - strokeHalf, h - strokeHalf, w - corner, h - strokeHalf);
-                path.lineTo(corner, h - strokeHalf);
-                path.quadTo(strokeHalf, h - strokeHalf, strokeHalf, h - corner);
-                path.lineTo(strokeHalf, top + corner);
-                path.quadTo(strokeHalf, top, corner, top);
-                path.close();
-                canvas.drawPath(path, fillPaint);
-                canvas.drawPath(path, strokePaint);
-            }
-        };
-        bubble.setOrientation(LinearLayout.VERTICAL);
-        bubble.setWillNotDraw(false);
-        bubble.setPaddingRelative(dp(16), pointerHeight + dp(10), dp(16), dp(10));
-        bubble.addView(Ui.text(context, getString(R.string.profile_name_too_long,
-                AccountViewModel.MAX_PROFILE_NAME_LENGTH), 15, R.color.ui_text, false));
-        return bubble;
-    }
-
     private void chooseBirthday(TextView date) {
         LocalDate today = account.today();
         LocalDate selected = birthday == null || birthday.isAfter(today) ? today : birthday;
@@ -823,7 +742,6 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
 
     private void showRecords(List<AccountViewModel.Record> records) {
         Context context = requireContext();
-        addCoachBar();
         backAndTitle(R.string.record_title);
         if (records.isEmpty()) {
             LinearLayout empty = Ui.row(context);
@@ -965,7 +883,8 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         Ui.dialogHeader(form, R.drawable.ic_ui_trophy, R.color.ui_yellow_ink, R.color.ui_yellow_fill, 44,
                 record == null ? R.string.record_add : R.string.record_edit, attemptClose);
 
-        EditText exercise = formField(form, R.string.record_exercise, record == null ? "" : record.exercise(), 40);
+        EditText exercise = formField(form, R.string.record_exercise, record == null ? "" : record.exercise(),
+                AccountViewModel.MAX_EXERCISE_NAME_LENGTH);
         exercise.setHint(R.string.record_exercise_hint);
         exercise.setHintTextColor(Ui.color(context, R.color.ui_hint));
         exerciseHolder[0] = exercise;
@@ -1001,7 +920,7 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         LinearLayout actions = Ui.row(context);
         Ui.weight(actions, Ui.button(context, R.string.cancel, 0, R.color.ui_lilac,
                 R.color.ui_text, attemptClose), 8);
-        MaterialButton save = Ui.button(context, R.string.save, 0, R.color.ui_switch_track_on, R.color.ui_green, () -> {});
+        MaterialButton save = Ui.button(context, R.string.save, 0, R.color.ui_mint, R.color.ui_green, () -> {});
         save.setOnClickListener(view -> {
             formError.setVisibility(View.GONE);
             if (parameters.isEmpty()) {
@@ -1139,16 +1058,10 @@ public final class AccountFragment extends Fragment implements UnsavedChangesGua
         return avatar;
     }
 
-    private void addCoachBar() {
-        coachBar = Ui.row(requireContext());
-        Ui.block(content, coachBar, 10);
-    }
-
     private void renderCoach(CoachViewModel.State state) {
         if (coachToggle != null && state != null && !state.cards().isEmpty()) {
             syncToggle(coachToggle, state.selected() != null);
         }
-        if (coachBar != null) CoachBar.render(coachBar, state, coach::dismiss, coach::replayLastLine);
         if (coachName != null) {
             coachName.setText(state == null || state.selected() == null ? getString(R.string.ui_profile_no_coach)
                     : getString(R.string.profile_trainer, state.selected().name()));

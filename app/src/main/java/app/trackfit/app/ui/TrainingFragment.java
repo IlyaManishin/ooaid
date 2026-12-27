@@ -64,7 +64,6 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
     private TrainingViewModel model;
     private ProgramIcons programIcons;
     private CoachViewModel coach;
-    private LinearLayout coachBar;
     private CalendarAnchor calendarAnchor;
     private int calendarScroll = -1;
     private FragmentTrainingBinding binding;
@@ -72,7 +71,6 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
     private TextView remaining;
     private Instant deadline;
     private AlertDialog reportDialog;
-    private String reportMessage;
     private java.util.UUID reportId;
     private EditText nameField;
     private EditText minutesField;
@@ -90,13 +88,7 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         model = new ViewModelProvider(requireActivity()).get(TrainingViewModel.class);
         if ("home".equals(page)) {
             coach = new ViewModelProvider(requireActivity()).get(CoachViewModel.class);
-            coach.state().observe(getViewLifecycleOwner(), state -> {
-                renderCoach(state);
-                if (reportDialog != null) {
-                    String message = state.resultLine() ? reportMessage + "\n\n" + state.line() : reportMessage;
-                    reportDialog.setMessage(message);
-                }
-            });
+            coach.state().observe(getViewLifecycleOwner(), this::renderCoach);
         }
         requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
                 new OnBackPressedCallback(isEditor()) {
@@ -133,7 +125,6 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         nameField = null;
         minutesField = null;
         remaining = null;
-        coachBar = null;
         super.onDestroyView();
     }
 
@@ -145,6 +136,9 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         binding.trainingContent.removeAllViews();
         binding.screenFooter.removeAllViews();
         binding.screenFooter.setVisibility(View.GONE);
+        if (!"home".equals(page)) {
+            binding.floatingOverlay.setVisibility(View.GONE);
+        }
         switch (Objects.requireNonNull(page)) {
             case "home" -> showHome();
             case "programs" -> showPrograms();
@@ -192,43 +186,89 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
             Ui.block(empty, titleRow, 8);
             line(empty, getString(R.string.program_choose_hint));
             Ui.block(panel, empty, 12);
-            addHomeCoachBar(panel);
         } else {
-            MaterialButton stopButton = Ui.button(requireContext(), R.string.program_stop, 0,
-                    R.color.ui_pink, R.color.ui_rose, () -> confirmStopProgram(home.program()));
-            Ui.stroke(stopButton, R.color.ui_rose);
-            Ui.brandWithAction(panel, getString(R.string.tab_home), stopButton);
-            addHomeCoachBar(panel);
+            Ui.brand(panel, getString(R.string.tab_home), null);
 
             LinearLayout cycle = Ui.column(requireContext());
             Ui.paper(cycle, R.color.ui_card, 18, R.color.ui_border);
             Ui.pad(cycle, 12, 12);
-            TextView calendarTitle = Ui.text(requireContext(), getString(R.string.program_schedule_title),
-                    15, R.color.ui_text, true);
-            ViewCompat.setAccessibilityHeading(calendarTitle, true);
-            Ui.block(cycle, calendarTitle, 8);
-            addCalendar(cycle, home.calendar(), home.program());
 
-            LinearLayout today = Ui.column(requireContext());
-            Ui.paper(today, R.color.ui_card, 16, R.color.ui_border);
-            Ui.pad(today, 12, 12);
-            Ui.block(cycle, today, 0);
-            renderToday(today, home);
-            Ui.block(panel, cycle, 0);
+            Context context = requireContext();
+            LinearLayout scheduleHeader = Ui.row(context);
+            scheduleHeader.setGravity(Gravity.TOP);
+
+            String prefixText = getString(R.string.program_schedule_title);
+            String quotedText = getString(R.string.program_schedule_quoted_name, home.program());
+            String fullTitle = prefixText + " " + quotedText;
+
+            LinearLayout titleBox = Ui.column(context);
+            TextView titleLine1 = Ui.text(context, fullTitle, 18, R.color.ui_text, true);
+            titleLine1.setSingleLine(true);
+            titleLine1.setEllipsize(TextUtils.TruncateAt.END);
+            ViewCompat.setAccessibilityHeading(titleLine1, true);
+            TextView titleLine2 = Ui.text(context, quotedText, 18, R.color.ui_text, true);
+            titleLine2.setMaxLines(2);
+            titleLine2.setEllipsize(TextUtils.TruncateAt.END);
+            titleLine2.setVisibility(View.GONE);
+            titleBox.addView(titleLine1);
+            var line2Params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            line2Params.topMargin = dp(2);
+            titleBox.addView(titleLine2, line2Params);
+
+            titleBox.addOnLayoutChangeListener((v, left, top, right, bottom, ol, ot, or, ob) -> {
+                int available = right - left;
+                if (available <= 0) return;
+                boolean fitsOneLine = titleLine1.getPaint().measureText(fullTitle) <= available;
+                if (fitsOneLine) {
+                    if (!fullTitle.contentEquals(titleLine1.getText())) titleLine1.setText(fullTitle);
+                    if (titleLine2.getVisibility() != View.GONE) titleLine2.setVisibility(View.GONE);
+                } else {
+                    if (!prefixText.contentEquals(titleLine1.getText())) titleLine1.setText(prefixText);
+                    if (!quotedText.contentEquals(titleLine2.getText())) titleLine2.setText(quotedText);
+                    if (titleLine2.getVisibility() != View.VISIBLE) titleLine2.setVisibility(View.VISIBLE);
+                }
+            });
+
+            var titleBoxParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            titleBoxParams.topMargin = dp(9);
+            titleBoxParams.setMarginEnd(dp(10));
+            scheduleHeader.addView(titleBox, titleBoxParams);
+
+            android.widget.ImageButton stopButton = new android.widget.ImageButton(context);
+            stopButton.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
+            stopButton.setImageResource(R.drawable.ic_ui_stop);
+            stopButton.setImageTintList(ColorStateList.valueOf(Ui.color(context, R.color.ui_rose)));
+            stopButton.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            stopButton.setContentDescription(context.getText(R.string.program_stop));
+            Ui.pad(stopButton, 7, 7);
+            Ui.tap(stopButton, R.color.ui_pink, 12, 0, () -> confirmStopProgram(home.program()));
+            scheduleHeader.addView(stopButton);
+
+            Ui.block(cycle, scheduleHeader, 10);
+            addCalendar(cycle, home.calendar(), home.program());
+            Ui.block(panel, cycle, 12);
+
+            if (home.day() == null) {
+                Ui.block(panel, Ui.text(context, getString(R.string.cycle_waiting),
+                        15, R.color.ui_muted, false), 0);
+            } else {
+                LinearLayout today = Ui.column(context);
+                Ui.paper(today, R.color.ui_card, 18, R.color.ui_border);
+                Ui.pad(today, 12, 12);
+                renderToday(today, home);
+                Ui.block(panel, today, 0);
+            }
         }
+        renderCoach(coach == null ? null : coach.state().getValue());
         setProgramsFooter();
         showReport();
     }
 
-    private void addHomeCoachBar(LinearLayout panel) {
-        if (coach == null) return;
-        coachBar = Ui.row(requireContext());
-        Ui.block(panel, coachBar, 14);
-        renderCoach(coach.state().getValue());
-    }
-
     private void renderCoach(CoachViewModel.State state) {
-        if (coachBar != null) CoachBar.render(coachBar, state, coach::dismiss, coach::replayLastLine);
+        if (binding != null && "home".equals(page) && coach != null) {
+            CoachBar.render(binding.floatingOverlay, state, coach::dismiss, coach::replayLastLine);
+        }
     }
 
     private void setProgramsFooter() {
@@ -245,10 +285,13 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         calendar.setGravity(Gravity.TOP);
         scroll.addView(calendar);
         int current = 0;
+        java.util.ArrayList<CalendarTileViews> tileViews = new java.util.ArrayList<>(days.size());
         for (int index = 0; index < days.size(); index++) {
             var item = days.get(index);
-            if (item.marker() == CalendarStatus.TODAY) current = index;
-            calendar.addView(calendarTile(item));
+            if (item.active()) current = index;
+            CalendarTileViews views = calendarTile(item);
+            tileViews.add(views);
+            calendar.addView(views.root());
         }
         int firstVisibleDay = Math.max(0, current - 1);
         var anchor = new CalendarAnchor(program, days.isEmpty() ? "" : days.get(current).date());
@@ -258,99 +301,141 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         }
         int initialScroll = calendarScroll;
         scroll.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-            if (right - left == oldRight - oldLeft) return;
+            int viewportWidth = right - left;
+            if (viewportWidth <= 0 || viewportWidth == oldRight - oldLeft) return;
             int gap = dp(6);
-            int width = Math.max(dp(74), (right - left - gap * 3) / 4);
-            for (int index = 0; index < calendar.getChildCount(); index++) {
-                View tile = calendar.getChildAt(index);
-                var params = new LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.MATCH_PARENT);
-                if (index + 1 < calendar.getChildCount()) params.setMarginEnd(gap);
+            int padX = dp(8);
+            int iconSize = dp(14);
+            int minWidth = Math.max(dp(74), (viewportWidth - gap * 3) / 4);
+            int maxWidth = Math.min(dp(220), Math.max(minWidth, (viewportWidth * 62) / 100));
+            int uniformWidth = minWidth;
+            for (CalendarTileViews tile : tileViews) {
+                int spaceWidth = Math.max(dp(3), Math.round(tile.day().getPaint().measureText(" ")));
+                int horizontalChrome = padX * 2 + iconSize + spaceWidth;
+                int dateWidth = (int) Math.ceil(tile.date().getPaint().measureText(tile.date().getText().toString()))
+                        + padX * 2;
+                int singleLineDayWidth = (int) Math.ceil(tile.day().getPaint().measureText(tile.day().getText().toString()))
+                        + horizontalChrome;
+                int desired = Math.max(dateWidth, singleLineDayWidth);
+                uniformWidth = Math.max(uniformWidth, Math.min(maxWidth, desired));
+            }
+            int uniformHeight = 0;
+            int widthSpec = View.MeasureSpec.makeMeasureSpec(uniformWidth, View.MeasureSpec.EXACTLY);
+            int heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+            for (CalendarTileViews tile : tileViews) {
+                int spaceWidth = Math.max(dp(3), Math.round(tile.day().getPaint().measureText(" ")));
+                int maxDayTextWidth = Math.max(0, uniformWidth - padX * 2 - iconSize - spaceWidth);
+                tile.day().setMaxWidth(maxDayTextWidth);
+                tile.root().measure(widthSpec, heightSpec);
+                uniformHeight = Math.max(uniformHeight, tile.root().getMeasuredHeight());
+            }
+            for (int index = 0; index < tileViews.size(); index++) {
+                View tile = tileViews.get(index).root();
+                var params = new LinearLayout.LayoutParams(uniformWidth, uniformHeight);
+                if (index + 1 < tileViews.size()) params.setMarginEnd(gap);
                 tile.setLayoutParams(params);
             }
+            int tileStep = uniformWidth + gap;
             scroll.post(() -> {
-                scroll.scrollTo(initialScroll < 0 ? (width + gap) * firstVisibleDay : initialScroll, 0);
+                scroll.scrollTo(initialScroll < 0 ? tileStep * firstVisibleDay : initialScroll, 0);
                 scroll.setOnScrollChangeListener((v, x, y, oldX, oldY) -> calendarScroll = x);
             });
         });
-        Ui.block(parent, scroll, 10);
+        Ui.block(parent, scroll, 0);
     }
 
     private record CalendarAnchor(String program, String date) {}
     private record CalendarAccent(int fill, int ink, int glyph) {}
+    private record CalendarTileViews(LinearLayout root, TextView date, TextView day) {}
 
-    private LinearLayout calendarTile(TrainingViewModel.CalendarCard item) {
+    private CalendarTileViews calendarTile(TrainingViewModel.CalendarCard item) {
         Context context = requireContext();
         CalendarStatus marker = item.marker();
         CalendarAccent accent = switch (marker) {
-            case TODAY -> new CalendarAccent(R.color.ui_mint, R.color.ui_green, R.drawable.ic_ui_clock);
+            case TODAY -> new CalendarAccent(R.color.ui_card, R.color.ui_muted, R.drawable.ic_ui_clock);
             case COMPLETED -> new CalendarAccent(R.color.ui_mint, R.color.ui_green, R.drawable.ic_ui_check);
             case INCOMPLETE -> new CalendarAccent(R.color.ui_lilac, R.color.ui_violet, R.drawable.ic_ui_info);
             case SKIPPED -> new CalendarAccent(R.color.ui_pink, R.color.ui_rose, R.drawable.ic_ui_close);
-            case REST -> new CalendarAccent(R.color.ui_blue, R.color.ui_ocean, R.drawable.ic_ui_rest);
+            case REST, REST_RUNNING -> new CalendarAccent(R.color.ui_blue, R.color.ui_ocean, R.drawable.ic_ui_rest);
+            case REST_DONE -> new CalendarAccent(R.color.ui_mint, R.color.ui_green, R.drawable.ic_ui_rest);
             case RUNNING -> new CalendarAccent(R.color.ui_blue, R.color.ui_ocean, R.drawable.ic_ui_clock);
-            case LOCKED -> new CalendarAccent(R.color.ui_neutral, R.color.ui_muted, R.drawable.ic_ui_lock);
-            case PENDING -> new CalendarAccent(R.color.ui_neutral, R.color.ui_muted, R.drawable.ic_ui_info);
+            case LOCKED -> new CalendarAccent(R.color.ui_card, R.color.ui_muted, R.drawable.ic_ui_lock);
+            case PENDING -> new CalendarAccent(R.color.ui_card, R.color.ui_muted, R.drawable.ic_ui_info);
         };
+
         LinearLayout tile = Ui.column(context);
         tile.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        Ui.pad(tile, 2, 8);
-        Ui.paper(tile, accent.fill(), 12, marker == CalendarStatus.TODAY ? R.color.ui_green_border : R.color.ui_border);
+        Ui.pad(tile, 8, 6);
+        Ui.paper(tile, accent.fill(), 12, R.color.ui_border);
+
         TextView date = Ui.text(context, item.date(), 14, accent.ink(), true);
+        date.setSingleLine(true);
         date.setGravity(Gravity.CENTER);
-        TextView day = Ui.text(context, item.day(), 12, R.color.ui_text, false);
-        day.setGravity(Gravity.CENTER);
+        tile.addView(date);
+
+        LinearLayout dayRow = Ui.row(context);
+        dayRow.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        TextView day = Ui.text(context, item.day(), 12, accent.ink(), false);
+        day.setGravity(Gravity.TOP | Gravity.START);
         day.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
         day.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
         day.setMaxLines(2);
         day.setEllipsize(TextUtils.TruncateAt.END);
-        tile.addView(date);
-        tile.addView(day);
-        LinearLayout status = Ui.row(context);
-        status.setGravity(Gravity.CENTER);
-        status.addView(Ui.icon(context, accent.glyph(), accent.ink(), 14));
-        if (marker == CalendarStatus.TODAY) {
-            status.addView(Ui.text(context, getString(marker.label()), 12, accent.ink(), true));
-        }
-        tile.addView(status);
+
+        int spaceWidth = Math.max(dp(3), Math.round(day.getPaint().measureText(" ")));
+        var iconView = Ui.icon(context, accent.glyph(), accent.ink(), 14);
+        var iconParams = new LinearLayout.LayoutParams(dp(14), dp(14));
+        iconParams.gravity = Gravity.TOP;
+        iconParams.topMargin = dp(1);
+        iconParams.setMarginEnd(spaceWidth);
+        dayRow.addView(iconView, iconParams);
+        dayRow.addView(day, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        var dayRowParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        dayRowParams.topMargin = dp(3);
+        tile.addView(dayRow, dayRowParams);
+
         tile.setContentDescription(getString(R.string.ui_calendar_tile, item.date(), item.day(), getString(marker.label())));
         tile.setTooltipText(getString(marker.label()));
         ViewCompat.setScreenReaderFocusable(tile, true);
         date.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         day.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        status.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        return tile;
+        dayRow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        return new CalendarTileViews(tile, date, day);
     }
 
     private void renderToday(LinearLayout today, HomeState home) {
-        if (home.day() == null) {
-            line(today, getString(R.string.cycle_waiting));
-            return;
-        }
+        if (home.day() == null) return;
         Context context = requireContext();
         var style = programIcons.dayStyle(home.day());
         LinearLayout topRow = Ui.row(context);
-        topRow.setGravity(Gravity.CENTER_VERTICAL);
-        topRow.addView(Ui.badge(context, style.icon(), style.ink(), style.fill(), 46));
+        topRow.setGravity(Gravity.TOP);
+        var badgeView = Ui.badge(context, style.icon(), style.ink(), style.fill(), 46);
+        var badgeParams = new LinearLayout.LayoutParams(dp(46), dp(46));
+        badgeParams.gravity = Gravity.TOP;
+        topRow.addView(badgeView, badgeParams);
 
         LinearLayout copy = Ui.column(context);
-        Ui.pad(copy, 10, 0);
+        copy.setPaddingRelative(dp(10), 0, 0, 0);
+        var copyParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        copyParams.gravity = Gravity.TOP;
         if (!home.day().work()) {
             TextView title = Ui.text(context, home.day().name(), 18, R.color.ui_text, true);
             ViewCompat.setAccessibilityHeading(title, true);
             Ui.block(copy, title, 4);
             copy.addView(Ui.text(context, getString(R.string.day_rest_description), 14, R.color.ui_muted, false));
-            Ui.weight(topRow, copy, 0);
+            topRow.addView(copy, copyParams);
             today.addView(topRow);
             return;
         }
 
-        LinearLayout titleRow = Ui.row(context);
-        titleRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = Ui.text(context, home.day().name(), 18, R.color.ui_text, true);
-        title.setSingleLine(true);
+        title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
         ViewCompat.setAccessibilityHeading(title, true);
-        Ui.inline(titleRow, title, 8);
+        View statusBadgeView = null;
         if (home.statusMarker() != null && !home.status().isEmpty()) {
             CalendarStatus s = home.statusMarker();
             int fill = switch (s) {
@@ -367,17 +452,16 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
                 case SKIPPED -> R.color.ui_rose;
                 default -> R.color.ui_muted;
             };
-            int stroke = s == CalendarStatus.COMPLETED ? R.color.ui_green_border : 0;
-            titleRow.addView(Ui.statusBadge(context, home.status(), fill, ink, stroke));
+            statusBadgeView = Ui.statusBadge(context, home.status(), fill, ink, 0);
         }
-        Ui.block(copy, titleRow, 4);
+        Ui.block(copy, Ui.titleBadgeRow(context, title, statusBadgeView, 8), 4);
         TextView summary = Ui.text(context,
                 getString(R.string.day_summary_today, home.day().exercises().size(), home.day().minutes()),
                 14, R.color.ui_muted, false);
         summary.setSingleLine(true);
         summary.setEllipsize(TextUtils.TruncateAt.END);
         copy.addView(summary);
-        Ui.weight(topRow, copy, 0);
+        topRow.addView(copy, copyParams);
         Ui.block(today, topRow, 10);
 
         if (home.mode() == TrainingViewModel.Mode.READY) {
@@ -419,34 +503,44 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
             Ui.paper(surface, R.color.ui_card, 16, R.color.ui_border);
 
             LinearLayout entry = Ui.row(context);
-            entry.setGravity(Gravity.CENTER_VERTICAL);
-            entry.addView(Ui.badge(context, icon.icon(), icon.ink(), icon.fill(), 46));
-            LinearLayout nameRow = Ui.row(context);
-            nameRow.setGravity(Gravity.CENTER_VERTICAL);
-            Ui.pad(nameRow, 10, 0);
+            entry.setGravity(Gravity.TOP);
+            entry.addView(Ui.badge(context, icon.icon(), icon.ink(), icon.fill(), 46), topBadgeParams());
             TextView title = Ui.text(context, program.name(), 18, R.color.ui_text, true);
             title.setMaxLines(2);
             title.setEllipsize(TextUtils.TruncateAt.END);
-            Ui.inline(nameRow, title, 8);
-            if (!program.editEnabled()) {
-                nameRow.addView(Ui.statusBadge(context, getString(R.string.programs_active_badge),
-                        R.color.ui_mint, R.color.ui_green, 0));
-            }
-            Ui.weight(entry, nameRow, 0);
+            View activeBadge = program.editEnabled() ? null
+                    : Ui.statusBadge(context, getString(R.string.programs_active_badge),
+                            R.color.ui_mint, R.color.ui_green, 0);
+            var nameRow = Ui.titleBadgeRow(context, title, activeBadge, 8);
+            var nameParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            nameParams.gravity = Gravity.TOP;
+            nameParams.setMarginStart(dp(10));
+            nameParams.topMargin = dp(2);
+            entry.addView(nameRow, nameParams);
             if (program.startEnabled()) {
-                entry.addView(Ui.icon(context, R.drawable.ic_ui_chevron, R.color.ui_muted, 18));
+                var chevron = Ui.icon(context, R.drawable.ic_ui_chevron, R.color.ui_muted, 18);
+                var chevronParams = new LinearLayout.LayoutParams(dp(18), dp(18));
+                chevronParams.gravity = Gravity.CENTER_VERTICAL;
+                chevronParams.setMarginStart(dp(6));
+                entry.addView(chevron, chevronParams);
                 entry.setMinimumHeight(dp(48));
                 Ui.tap(entry, R.color.ui_card, 12, 0, () -> pickStart(program.id()));
             }
             Ui.weight(surface, entry, 4);
             if (program.editEnabled()) {
-                surface.addView(Ui.compactIconButton(context, R.drawable.ic_ui_edit, R.string.edit,
+                var editBtn = Ui.compactIconButton(context, R.drawable.ic_ui_edit, R.string.edit,
                         R.color.ui_muted, R.color.ui_neutral, () -> model.editProgram(program.id(),
-                                () -> navigateFrom(R.id.programs_screen, R.id.program_editor_screen), this::error)));
+                                () -> navigateFrom(R.id.programs_screen, R.id.program_editor_screen), this::error));
+                var editParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+                editParams.gravity = Gravity.CENTER_VERTICAL;
+                surface.addView(editBtn, editParams);
                 View spacer = new View(context);
                 surface.addView(spacer, new LinearLayout.LayoutParams(dp(4), 1));
-                surface.addView(Ui.compactIconButton(context, R.drawable.ic_ui_delete, R.string.delete,
-                        R.color.ui_rose, R.color.ui_pink, () -> confirmDeleteProgram(program)));
+                var deleteBtn = Ui.compactIconButton(context, R.drawable.ic_ui_delete, R.string.delete,
+                        R.color.ui_rose, R.color.ui_pink, () -> confirmDeleteProgram(program));
+                var deleteParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+                deleteParams.gravity = Gravity.CENTER_VERTICAL;
+                surface.addView(deleteBtn, deleteParams);
             }
             Ui.block(panel, surface, 8);
         }
@@ -458,21 +552,74 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         }), 0);
     }
 
+    private LinearLayout.LayoutParams topBadgeParams() {
+        var params = new LinearLayout.LayoutParams(dp(46), dp(46));
+        params.gravity = Gravity.TOP;
+        return params;
+    }
+
     private void pickStart(String program) {
         model.startDays(program, days -> {
             if (!isResumed()) return;
+            Context context = requireContext();
             int[] selected = {0};
-            new MaterialAlertDialogBuilder(requireContext())
-                    .setTitle(R.string.start_day_title)
-                    .setSingleChoiceItems(days.toArray(new String[0]), 0, (dialog, index) -> selected[0] = index)
-                    .setNegativeButton(R.string.cancel, null)
-                    .setPositiveButton(R.string.program_start, (dialog, ignored) ->
-                            model.startProgram(program, selected[0], () -> {
-                                if (!isResumed()) return;
-                                ((MainActivity) requireActivity()).offerNotificationPermission();
-                                goHome();
-                            }, this::error))
-                    .show();
+
+            LinearLayout body = Ui.column(context);
+            Ui.pad(body, 22, 22);
+
+            TextView title = Ui.text(context, getString(R.string.start_day_title), 19, R.color.ui_text, true);
+            title.setGravity(Gravity.CENTER_HORIZONTAL);
+            ViewCompat.setAccessibilityHeading(title, true);
+            Ui.block(body, title, 0);
+
+            addReportDivider(body);
+
+            android.widget.RadioGroup list = new android.widget.RadioGroup(context);
+            list.setOrientation(LinearLayout.VERTICAL);
+            ColorStateList radioTint = new ColorStateList(
+                    new int[][]{{android.R.attr.state_checked}, {}},
+                    new int[]{Ui.color(context, R.color.ui_green), Ui.color(context, R.color.ui_muted)});
+            for (int i = 0; i < days.size(); i++) {
+                int index = i;
+                android.widget.RadioButton radio = new android.widget.RadioButton(context);
+                radio.setId(View.generateViewId());
+                radio.setText(days.get(i));
+                radio.setTextSize(16);
+                radio.setTextColor(Ui.color(context, R.color.ui_text));
+                radio.setButtonTintList(radioTint);
+                radio.setPaddingRelative(dp(10), dp(8), dp(4), dp(8));
+                radio.setMinHeight(dp(48));
+                radio.setChecked(i == 0);
+                radio.setOnClickListener(ignored -> selected[0] = index);
+                list.addView(radio, new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            }
+            ScrollView scroll = new ScrollView(context);
+            scroll.addView(list);
+            var scrollParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            scrollParams.bottomMargin = dp(18);
+            body.addView(scroll, scrollParams);
+
+            AlertDialog dialog = new MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_TrackFit_Dialog)
+                    .setBackground(Ui.dialogWavesBackground(context, R.color.ui_card, R.color.ui_mint, 24))
+                    .setView(body)
+                    .create();
+
+            LinearLayout actions = Ui.row(context);
+            Ui.weight(actions, Ui.outlinedButton(context, R.string.cancel, 0,
+                    R.color.ui_card, R.color.ui_text, R.color.ui_border, dialog::dismiss), 8);
+            Ui.weight(actions, Ui.outlinedButton(context, R.string.start_day_action, 0,
+                    R.color.ui_text, R.color.ui_card, 0, () -> {
+                        dialog.dismiss();
+                        model.startProgram(program, selected[0], () -> {
+                            if (!isResumed()) return;
+                            ((MainActivity) requireActivity()).offerNotificationPermission();
+                            goHome();
+                        }, this::error);
+                    }), 0);
+            Ui.block(body, actions, 0);
+            Ui.showFormDialog(dialog);
         }, this::error);
     }
 
@@ -510,11 +657,12 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
             Ui.pad(card, 8, 8);
             Ui.paper(card, R.color.ui_card, 16, R.color.ui_border);
 
-            card.addView(Ui.badge(context, style.icon(), style.ink(), style.fill(), 46));
+            card.addView(Ui.badge(context, style.icon(), style.ink(), style.fill(), 46),
+                    topBadgeParams());
             LinearLayout copy = Ui.column(context);
             Ui.pad(copy, 10, 2);
             TextView title = Ui.text(context, day.name(), 18, R.color.ui_text, true);
-            title.setSingleLine(true);
+            title.setMaxLines(2);
             title.setEllipsize(TextUtils.TruncateAt.END);
             copy.addView(title);
             if (day.work()) {
@@ -529,20 +677,29 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
                 summary.setPaddingRelative(0, dp(3), 0, 0);
                 copy.addView(summary);
             }
-            Ui.weight(card, copy, 4);
+            var copyParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            copyParams.gravity = Gravity.TOP;
+            copyParams.setMarginEnd(dp(4));
+            card.addView(copy, copyParams);
 
             if (day.work()) {
-                card.addView(Ui.compactIconButton(context, R.drawable.ic_ui_edit, R.string.edit,
+                var editBtn = Ui.compactIconButton(context, R.drawable.ic_ui_edit, R.string.edit,
                         R.color.ui_muted, R.color.ui_neutral, () -> {
                             saveName();
                             model.editDay();
                             editDay(index);
-                        }));
+                        });
+                var editParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+                editParams.gravity = Gravity.CENTER_VERTICAL;
+                card.addView(editBtn, editParams);
                 View spacer = new View(context);
                 card.addView(spacer, new LinearLayout.LayoutParams(dp(4), 1));
             }
-            card.addView(Ui.compactIconButton(context, R.drawable.ic_ui_delete, R.string.delete,
-                    R.color.ui_rose, R.color.ui_pink, () -> confirmDeleteDay(day, index)));
+            var deleteBtn = Ui.compactIconButton(context, R.drawable.ic_ui_delete, R.string.delete,
+                    R.color.ui_rose, R.color.ui_pink, () -> confirmDeleteDay(day, index));
+            var deleteParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+            deleteParams.gravity = Gravity.CENTER_VERTICAL;
+            card.addView(deleteBtn, deleteParams);
             Ui.block(daysList, card, 8);
         }
         Ui.block(panel, daysList, 6);
@@ -660,11 +817,12 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
             Ui.pad(card, 8, 8);
             Ui.paper(card, R.color.ui_card, 16, R.color.ui_border);
 
-            card.addView(Ui.badge(context, style.icon(), style.ink(), style.fill(), 46));
+            card.addView(Ui.badge(context, style.icon(), style.ink(), style.fill(), 46),
+                    topBadgeParams());
             LinearLayout copy = Ui.column(context);
             Ui.pad(copy, 10, 2);
             TextView title = Ui.text(context, exercise.name(), 18, R.color.ui_text, true);
-            title.setSingleLine(true);
+            title.setMaxLines(2);
             title.setEllipsize(TextUtils.TruncateAt.END);
             copy.addView(title);
             if (!exercise.parameters().isEmpty()) {
@@ -672,17 +830,26 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
                 params.setPaddingRelative(0, dp(3), 0, 0);
                 copy.addView(params);
             }
-            Ui.weight(card, copy, 4);
+            var copyParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            copyParams.gravity = Gravity.TOP;
+            copyParams.setMarginEnd(dp(4));
+            card.addView(copy, copyParams);
 
-            card.addView(Ui.compactIconButton(context, R.drawable.ic_ui_edit, R.string.edit,
+            var editBtn = Ui.compactIconButton(context, R.drawable.ic_ui_edit, R.string.edit,
                     R.color.ui_muted, R.color.ui_neutral, () -> {
                         captureDay(dayIndex);
                         editExercise(model.exerciseTypeKey(dayIndex, exerciseIndex), dayIndex, exerciseIndex);
-                    }));
+                    });
+            var editParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+            editParams.gravity = Gravity.CENTER_VERTICAL;
+            card.addView(editBtn, editParams);
             View spacer = new View(context);
             card.addView(spacer, new LinearLayout.LayoutParams(dp(4), 1));
-            card.addView(Ui.compactIconButton(context, R.drawable.ic_ui_delete, R.string.delete,
-                    R.color.ui_rose, R.color.ui_pink, () -> confirmDeleteExercise(dayIndex, exerciseIndex, exercise.name())));
+            var deleteBtn = Ui.compactIconButton(context, R.drawable.ic_ui_delete, R.string.delete,
+                    R.color.ui_rose, R.color.ui_pink, () -> confirmDeleteExercise(dayIndex, exerciseIndex, exercise.name()));
+            var deleteParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+            deleteParams.gravity = Gravity.CENTER_VERTICAL;
+            card.addView(deleteBtn, deleteParams);
             Ui.block(exercisesList, card, 8);
         }
         Ui.block(panel, exercisesList, 6);
@@ -729,13 +896,15 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         field.setHintTextColor(Ui.color(context, R.color.ui_hint));
         field.setText(initial);
         field.setTextSize(16);
+        field.setIncludeFontPadding(false);
+        field.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         field.setTextColor(Ui.color(context, R.color.ui_text));
         field.setMinHeight(dp(48));
         field.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
         field.setBackground(null);
         field.setBackgroundTintList(null);
-        Ui.pad(field, 14, 10);
+        Ui.pad(field, 14, 0);
         Ui.notchedContainer(parent, labelRes, 14, field, gapDp);
         return field;
     }
@@ -756,12 +925,16 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         field.setHintTextColor(Ui.color(context, R.color.ui_hint));
         field.setText(initial);
         field.setTextSize(16);
+        field.setIncludeFontPadding(false);
+        field.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         field.setTextColor(Ui.color(context, R.color.ui_text));
         field.setMinHeight(dp(48));
         field.setBackground(null);
         field.setBackgroundTintList(null);
-        Ui.pad(field, 14, 10);
-        Ui.weight(row, field, 4);
+        Ui.pad(field, 14, 0);
+        var fieldParams = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        fieldParams.setMarginEnd(dp(4));
+        row.addView(field, fieldParams);
         TextView alertBadge = Ui.warningBadge(context);
         var badgeParams = new LinearLayout.LayoutParams(dp(24), dp(24));
         badgeParams.setMarginEnd(dp(12));
@@ -845,27 +1018,53 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         ScrollView scroll = new ScrollView(context);
         scroll.addView(form);
         AlertDialog modal = Ui.formDialog(scroll);
-        Ui.block(form, Ui.text(context, getString(R.string.exercise_editor), 15, R.color.ui_muted, false), 14);
+
+        var style = ProgramIcons.exerciseStyle(type);
+        LinearLayout header = Ui.row(context);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        var typeIcon = Ui.icon(context, style.icon(), style.ink(), 24);
+        var typeIconParams = new LinearLayout.LayoutParams(dp(24), dp(24));
+        typeIconParams.setMarginEnd(dp(10));
+        header.addView(typeIcon, typeIconParams);
+        TextView headerTitle = Ui.text(context,
+                getString(index < 0 ? R.string.exercise_add_title : R.string.exercise_edit_title),
+                19, R.color.ui_text, true);
+        ViewCompat.setAccessibilityHeading(headerTitle, true);
+        Ui.weight(header, headerTitle, 0);
+        header.addView(Ui.iconButton(context, R.drawable.ic_ui_close, R.string.close,
+                R.color.ui_muted, R.color.ui_card, modal::dismiss));
+        Ui.block(form, header, 6);
+
+        Ui.block(form, Ui.text(context, getString(R.string.exercise_editor), 15, R.color.ui_muted, false), 12);
+
         Map<String, Supplier<String>> inputs = new LinkedHashMap<>();
         for (FieldState field : model.exerciseFields(type, day, index)) {
             String label = getString(field.kind() == TrainingViewModel.InputKind.DURATION
                     ? R.string.exercise_duration_input : field.label());
             if (field.required()) label = getString(R.string.field_required, label);
             if (field.kind() == TrainingViewModel.InputKind.SIDE) {
-                Ui.block(form, Ui.text(context, label, 14, R.color.ui_muted, false), 4);
-                LinearLayout spinnerBox = Ui.column(context);
-                Ui.paper(spinnerBox, R.color.ui_card, 22, R.color.ui_border);
-                Ui.pad(spinnerBox, 10, 2);
+                LinearLayout spinnerBox = Ui.row(context);
+                spinnerBox.setMinimumHeight(dp(48));
+                spinnerBox.setLayoutParams(new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+                spinnerBox.setPaddingRelative(dp(10), 0, dp(6), 0);
                 Spinner sides = new Spinner(context);
                 String[] keys = {"", "LEFT", "RIGHT", "BOTH"};
-                sides.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item,
-                        new String[]{getString(R.string.field_side_none), getString(R.string.field_side_left),
-                                getString(R.string.field_side_right), getString(R.string.field_side_both)}));
+                String[] labels = {getString(R.string.field_side_none), getString(R.string.field_side_left),
+                        getString(R.string.field_side_right), getString(R.string.field_side_both)};
+                ArrayAdapter<String> adapter = new ArrayAdapter<>(context,
+                        android.R.layout.simple_spinner_item, labels);
+                adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+                sides.setAdapter(adapter);
+                GradientDrawable popupBg = Ui.surface(context, R.color.ui_card, 16, R.color.ui_border);
+                sides.setPopupBackgroundDrawable(popupBg);
                 for (int i = 0; i < keys.length; i++) {
                     if (keys[i].equals(field.value())) sides.setSelection(i);
                 }
+                sides.setLayoutParams(new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
                 spinnerBox.addView(sides);
-                Ui.block(form, spinnerBox, 10);
+                notchedContainerText(form, label, 14, spinnerBox, 10);
                 inputs.put(field.key(), () -> keys[sides.getSelectedItemPosition()]);
             } else {
                 int inputType = switch (field.kind()) {
@@ -873,7 +1072,8 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
                     case DECIMAL -> InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL;
                     default -> InputType.TYPE_CLASS_TEXT;
                 };
-                EditText input = Ui.formField(form, null, label, field.value(), inputType, R.color.ui_card, 22);
+                String hint = exerciseFieldHint(type, field.key());
+                EditText input = notchedExerciseField(form, label, hint, field.value(), inputType, 10);
                 inputs.put(field.key(), () -> value(input));
             }
         }
@@ -881,10 +1081,10 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         error.setVisibility(View.GONE);
         Ui.block(form, error, 8);
         LinearLayout actions = Ui.row(context);
-        Ui.weight(actions, Ui.outlinedButton(context, R.string.cancel, 0,
-                R.color.ui_card, R.color.ui_text, R.color.ui_border, modal::dismiss), 8);
-        Ui.weight(actions, Ui.outlinedButton(context, R.string.save, 0,
-                R.color.ui_card, R.color.ui_text, R.color.ui_border, () -> {
+        Ui.weight(actions, Ui.button(context, R.string.cancel, 0,
+                R.color.ui_lilac, R.color.ui_text, modal::dismiss), 8);
+        Ui.weight(actions, Ui.button(context, R.string.save, 0,
+                R.color.ui_mint, R.color.ui_green, () -> {
                     Map<String, String> values = new LinkedHashMap<>();
                     inputs.forEach((key, field) -> values.put(key, field.get()));
                     if (model.saveExercise(type, day, index, values)) {
@@ -896,6 +1096,100 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
                 }), 0);
         Ui.block(form, actions, 0);
         Ui.showFormDialog(modal);
+    }
+
+    private String exerciseFieldHint(String type, String key) {
+        return switch (key) {
+            case "NAME" -> getString(R.string.exercise_hint_name);
+            case "NOTE" -> getString(R.string.exercise_hint_note);
+            case "SETS" -> getString(R.string.exercise_hint_sets);
+            case "REPS" -> getString(R.string.exercise_hint_reps);
+            case "WEIGHT_KG" -> getString(R.string.exercise_hint_weight);
+            case "REST_SECONDS" -> getString(R.string.exercise_hint_rest);
+            case "DURATION_SECONDS" -> getString("CARDIO".equals(type)
+                    ? R.string.exercise_hint_duration_cardio : R.string.exercise_hint_duration_hold);
+            case "INTENSITY" -> getString(R.string.exercise_hint_intensity);
+            case "TARGET_PULSE" -> getString(R.string.exercise_hint_pulse);
+            default -> "";
+        };
+    }
+
+    private EditText notchedExerciseField(LinearLayout parent, CharSequence label, CharSequence hint,
+                                          String initial, int inputType, int gapDp) {
+        Context context = parent.getContext();
+        TextInputEditText field = new TextInputEditText(context);
+        field.setId(View.generateViewId());
+        field.setInputType(inputType);
+        field.setHint(hint);
+        field.setHintTextColor(Ui.color(context, R.color.ui_hint));
+        field.setText(initial);
+        field.setTextSize(16);
+        field.setIncludeFontPadding(false);
+        field.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        field.setTextColor(Ui.color(context, R.color.ui_text));
+        field.setMinHeight(dp(48));
+        field.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+        field.setBackground(null);
+        field.setBackgroundTintList(null);
+        Ui.pad(field, 14, 0);
+        notchedContainerText(parent, label, 14, field, gapDp);
+        return field;
+    }
+
+    private void notchedContainerText(LinearLayout parent, CharSequence labelText, int radiusDp, View child, int gap) {
+        Context context = parent.getContext();
+        TextView label = Ui.text(context, labelText, 13, R.color.ui_muted, false);
+        int padX = Ui.dp(context, 6);
+        int startMargin = Ui.dp(context, 14);
+        int topOffset = Ui.dp(context, 10);
+        float radiusPx = Ui.dp(context, radiusDp);
+        GradientDrawable fill = Ui.surface(context, R.color.ui_card, radiusDp, 0);
+        GradientDrawable stroke = new GradientDrawable();
+        stroke.setColor(0);
+        stroke.setCornerRadius(radiusPx);
+        stroke.setStroke(Ui.dp(context, 1), Ui.color(context, R.color.ui_gray_stroke));
+        android.graphics.Path clipPath = new android.graphics.Path();
+        android.graphics.RectF rect = new android.graphics.RectF();
+
+        android.widget.FrameLayout container = new android.widget.FrameLayout(context) {
+            @Override
+            protected void dispatchDraw(android.graphics.Canvas canvas) {
+                int w = getWidth();
+                int h = getHeight();
+                fill.setBounds(0, topOffset, w, h);
+                fill.draw(canvas);
+                rect.set(0, topOffset, w, h);
+                clipPath.reset();
+                clipPath.addRoundRect(rect, radiusPx, radiusPx, android.graphics.Path.Direction.CW);
+                canvas.save();
+                canvas.clipPath(clipPath);
+                super.dispatchDraw(canvas);
+                canvas.restore();
+                canvas.save();
+                canvas.clipOutRect(label.getLeft() - padX, 0, label.getRight() + padX, label.getBottom());
+                stroke.setBounds(0, topOffset, w, h);
+                stroke.draw(canvas);
+                canvas.restore();
+                canvas.save();
+                canvas.translate(label.getLeft(), label.getTop());
+                label.draw(canvas);
+                canvas.restore();
+            }
+        };
+        container.setWillNotDraw(false);
+        int childHeight = child.getLayoutParams() != null && child.getLayoutParams().height > 0
+                ? child.getLayoutParams().height : LinearLayout.LayoutParams.WRAP_CONTENT;
+        var childParams = new android.widget.FrameLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, childHeight);
+        childParams.topMargin = topOffset;
+        container.addView(child, childParams);
+        var labelParams = new android.widget.FrameLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        labelParams.gravity = Gravity.TOP | Gravity.START;
+        labelParams.setMarginStart(startMargin);
+        container.addView(label, labelParams);
+        Ui.block(parent, container, gap);
     }
 
     private void showWorkout() {
@@ -911,42 +1205,69 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
                 home.day().exercises().size()), 15, R.color.ui_muted, false), 4);
         countdown(panel, home.deadline());
         for (var exercise : home.day().exercises()) {
-            LinearLayout card = Ui.column(context);
-            Ui.pad(card, 14, 12);
-            Ui.paper(card, R.color.ui_card, 18, R.color.ui_border);
+            var style = ProgramIcons.exerciseStyle(exercise.typeKey());
+            LinearLayout card = Ui.row(context);
+            Ui.pad(card, 8, 8);
+            Ui.paper(card, R.color.ui_card, 16, R.color.ui_border);
+            card.setAlpha(exercise.checked() ? 0.6f : 1f);
+
+            card.addView(Ui.badge(context, style.icon(), style.ink(), style.fill(), 46), topBadgeParams());
+
+            LinearLayout copy = Ui.column(context);
+            Ui.pad(copy, 10, 2);
+            TextView title = Ui.text(context, exercise.name(), 18, R.color.ui_text, true);
+            title.setMaxLines(2);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            copy.addView(title);
+            if (!exercise.parameters().isEmpty()) {
+                TextView params = Ui.text(context, exercise.parameters(), 14, R.color.ui_muted, false);
+                params.setPaddingRelative(0, dp(3), 0, 0);
+                copy.addView(params);
+            }
+            if (exercise.note() != null) {
+                TextView note = Ui.text(context, getString(R.string.exercise_note_value, exercise.note()),
+                        14, R.color.ui_muted, false);
+                note.setPaddingRelative(0, dp(3), 0, 0);
+                copy.addView(note);
+            }
+            var copyParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            copyParams.gravity = Gravity.TOP;
+            copyParams.setMarginEnd(dp(4));
+            card.addView(copy, copyParams);
+
             MaterialCheckBox check = new MaterialCheckBox(context);
-            check.setText(exercise.name());
-            check.setTextSize(15);
-            check.setIncludeFontPadding(false);
-            check.setTextColor(Ui.color(context, R.color.ui_text));
             check.setChecked(exercise.checked());
-            check.setEnabled(!exercise.checked());
+            check.setMinWidth(dp(48));
             check.setMinHeight(dp(48));
-            card.addView(check);
-            if (exercise.checked()) {
-                card.setAlpha(0.6f);
-            } else {
-                check.setOnCheckedChangeListener((view, checked) -> {
-                    if (!checked) return;
-                    view.setEnabled(false);
+            check.setGravity(Gravity.CENTER);
+            check.setOnCheckedChangeListener((view, checked) -> {
+                if (checked) {
                     model.checkExercise(exercise.id(), message -> {
                         error(message);
                         render();
                     });
-                });
-            }
-            Ui.block(card, Ui.text(context, exercise.type(), 14, R.color.ui_green, true), 4);
-            if (!exercise.parameters().isEmpty()) {
-                Ui.block(card, Ui.text(context, exercise.parameters(), 15, R.color.ui_muted, false), 4);
-            }
-            if (exercise.note() != null) {
-                Ui.block(card, Ui.text(context, exercise.note(), 14, R.color.ui_muted, false), 0);
-            }
-            Ui.block(panel, card, 10);
+                } else {
+                    model.uncheckExercise(exercise.id(), message -> {
+                        error(message);
+                        render();
+                    });
+                }
+            });
+            var checkParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            checkParams.gravity = Gravity.CENTER_VERTICAL;
+            card.addView(check, checkParams);
+
+            card.setClickable(true);
+            card.setFocusable(true);
+            card.setOnClickListener(ignored -> check.setChecked(!check.isChecked()));
+
+            Ui.block(panel, card, 8);
         }
-        Ui.block(panel, Ui.text(context, getString(R.string.workout_check_hint), 14, R.color.ui_muted, false), 12);
-        Ui.block(panel, Ui.outlinedButton(context, R.string.workout_finish, 0,
-                R.color.ui_mint, R.color.ui_green, R.color.ui_green_border,
+
+        LinearLayout footer = binding.screenFooter;
+        footer.setVisibility(View.VISIBLE);
+        Ui.block(footer, Ui.primaryActionButton(context, R.string.workout_finish,
                 () -> model.finishWorkout(this::goHome, this::error)), 0);
     }
 
@@ -960,20 +1281,137 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
         if (report.id().equals(reportId)) return;
         detachReport();
         reportId = report.id();
-        reportMessage = report.message();
-        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext()).setMessage(report.message());
+
+        Context context = requireContext();
+        LinearLayout body = Ui.column(context);
+        Ui.pad(body, 22, 22);
+        AlertDialog dialog = new MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_TrackFit_Dialog)
+                .setBackground(Ui.dialogWavesBackground(context, R.color.ui_card, R.color.ui_mint, 24))
+                .setView(body)
+                .create();
+
         if (report.cycle()) {
-            builder.setCancelable(false)
-                    .setPositiveButton(R.string.report_change_program, (dialog, which) -> model.decideCycle(false,
-                            () -> navigateFrom(R.id.home_screen, R.id.programs_screen), this::reportError))
-                    .setNegativeButton(R.string.report_next_cycle, (dialog, which) -> model.decideCycle(true,
-                            () -> {}, this::reportError));
+            dialog.setCancelable(false);
+            var progStyle = report.programId() == null || report.programId().isEmpty()
+                    ? ProgramIcons.exerciseStyle("STRENGTH")
+                    : programIcons.styles(List.of(new TrainingViewModel.ProgramCard(
+                            report.programId(), "", false, false,
+                            report.leadingTypes(), report.exerciseSignature()))).get(0);
+            addReportHeader(body, progStyle, getString(R.string.report_cycle_title, report.cycleNumber()));
+            addReportDivider(body);
+
+            int outcomeText = switch (report.cycleOutcome()) {
+                case FULL_SUCCESS -> R.string.report_cycle_all_done;
+                case PARTIAL_SUCCESS -> R.string.report_cycle_some_missed;
+                case FULL_FAILURE -> R.string.report_cycle_none_done;
+            };
+            var statusStyle = reportStatusStyle(switch (report.cycleOutcome()) {
+                case FULL_SUCCESS -> app.trackfit.domain.model.WorkState.Result.COMPLETED;
+                case PARTIAL_SUCCESS -> app.trackfit.domain.model.WorkState.Result.INCOMPLETE;
+                case FULL_FAILURE -> app.trackfit.domain.model.WorkState.Result.SKIPPED;
+            });
+            addReportStatRow(body, statusStyle.icon(), statusStyle.ink(), statusStyle.fill(),
+                    getString(outcomeText), 14);
+            Ui.block(body, Ui.text(context, getString(R.string.report_cycle_question),
+                    15, R.color.ui_muted, false), 18);
+
+            LinearLayout actions = Ui.row(context);
+            Ui.weight(actions, Ui.outlinedButton(context, R.string.report_next_cycle, 0,
+                    R.color.ui_card, R.color.ui_text, R.color.ui_border,
+                    () -> model.decideCycle(true, () -> {}, this::reportError)), 8);
+            Ui.weight(actions, Ui.outlinedButton(context, R.string.report_change_program, 0,
+                    R.color.ui_text, R.color.ui_card, 0,
+                    () -> model.decideCycle(false,
+                            () -> navigateFrom(R.id.home_screen, R.id.programs_screen), this::reportError)), 0);
+            Ui.block(body, actions, 0);
         } else {
-            builder.setPositiveButton(R.string.close, (dialog, which) -> model.dismissReport(report.id(), this::reportError))
-                    .setOnCancelListener(dialog -> model.dismissReport(report.id(), this::reportError));
+            var dayCard = new DayCard(report.dayId(), report.dayName(), true, 0, null,
+                    java.util.Collections.emptyList(), report.leadingTypes(), report.exerciseSignature());
+            var dayStyle = report.dayId() == null || report.dayId().isEmpty()
+                    ? ProgramIcons.exerciseStyle("STRENGTH")
+                    : programIcons.dayStyle(dayCard);
+            addReportHeader(body, dayStyle, getString(R.string.report_workout_title));
+            addReportDivider(body);
+
+            var statusStyle = reportStatusStyle(report.dayResult());
+            int statusLabelRes = switch (report.dayResult()) {
+                case COMPLETED -> R.string.status_completed;
+                case INCOMPLETE -> R.string.status_incomplete;
+                case SKIPPED -> R.string.status_skipped;
+            };
+            TextView workoutTitle = Ui.text(context, report.dayName(), 18, R.color.ui_text, true);
+            workoutTitle.setMaxLines(2);
+            workoutTitle.setEllipsize(TextUtils.TruncateAt.END);
+            View statusBadge = Ui.statusBadge(context, getString(statusLabelRes),
+                    statusStyle.fill(), statusStyle.ink(), 0);
+            Ui.block(body, Ui.titleBadgeRow(context, workoutTitle, statusBadge, 8), 14);
+
+            addReportStatRow(body, statusStyle.icon(), statusStyle.ink(), statusStyle.fill(),
+                    getString(R.string.report_workout_exercises, report.checked(), report.total()), 10);
+            long secs = Math.max(0, report.elapsedSeconds());
+            String elapsed = String.format(java.util.Locale.ROOT, "%d:%02d:%02d",
+                    secs / 3600, (secs % 3600) / 60, secs % 60);
+            addReportStatRow(body, R.drawable.ic_ui_clock, R.color.ui_violet, R.color.ui_lilac,
+                    getString(R.string.report_workout_elapsed, elapsed), 20);
+
+            MaterialButton closeBtn = Ui.primaryActionButton(context, R.string.close,
+                    () -> model.dismissReport(report.id(), this::reportError));
+            closeBtn.setMinimumWidth(dp(124));
+            var closeParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            closeParams.gravity = Gravity.END;
+            body.addView(closeBtn, closeParams);
+            dialog.setOnCancelListener(ignored -> model.dismissReport(report.id(), this::reportError));
         }
-        reportDialog = builder.show();
+
+        reportDialog = dialog;
+        Ui.showFormDialog(dialog);
         if (coach != null) coach.reportPresented(report.id());
+    }
+
+    private void addReportHeader(LinearLayout parent, ProgramIcons.Style style, CharSequence titleText) {
+        Context context = parent.getContext();
+        LinearLayout header = Ui.row(context);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        var badge = Ui.badge(context, style.icon(), style.ink(), style.fill(), 44);
+        var badgeParams = new LinearLayout.LayoutParams(dp(44), dp(44));
+        badgeParams.setMarginEnd(dp(12));
+        header.addView(badge, badgeParams);
+        TextView title = Ui.text(context, titleText, 20, R.color.ui_text, true);
+        ViewCompat.setAccessibilityHeading(title, true);
+        Ui.weight(header, title, 0);
+        Ui.block(parent, header, 0);
+    }
+
+    private void addReportDivider(LinearLayout parent) {
+        View line = new View(parent.getContext());
+        line.setBackgroundColor(Ui.color(parent.getContext(), R.color.ui_border));
+        var params = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        params.topMargin = dp(14);
+        params.bottomMargin = dp(14);
+        parent.addView(line, params);
+    }
+
+    private void addReportStatRow(LinearLayout parent, int iconRes, int inkRes, int fillRes,
+                                  CharSequence text, int bottomGapDp) {
+        Context context = parent.getContext();
+        LinearLayout row = Ui.row(context);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        var badge = Ui.badge(context, iconRes, inkRes, fillRes, 36);
+        var badgeParams = new LinearLayout.LayoutParams(dp(36), dp(36));
+        badgeParams.setMarginEnd(dp(12));
+        row.addView(badge, badgeParams);
+        TextView label = Ui.text(context, text, 15, R.color.ui_text, false);
+        Ui.weight(row, label, 0);
+        Ui.block(parent, row, bottomGapDp);
+    }
+
+    private static ProgramIcons.Style reportStatusStyle(app.trackfit.domain.model.WorkState.Result result) {
+        return switch (result) {
+            case COMPLETED -> new ProgramIcons.Style(R.drawable.ic_ui_check, R.color.ui_mint, R.color.ui_green);
+            case INCOMPLETE -> new ProgramIcons.Style(R.drawable.ic_ui_info, R.color.ui_lilac, R.color.ui_violet);
+            case SKIPPED -> new ProgramIcons.Style(R.drawable.ic_ui_close, R.color.ui_pink, R.color.ui_rose);
+        };
     }
 
     private void reportError(String message) {
@@ -1001,11 +1439,10 @@ public final class TrainingFragment extends Fragment implements UnsavedChangesGu
     }
 
     private void confirmStopProgram(String programName) {
-        new MaterialAlertDialogBuilder(requireContext())
-                .setMessage(getString(R.string.program_stop_confirm, programName))
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.program_stop, (dialog, ignored) -> model.stopProgram(this::error))
-                .show();
+        Ui.confirmDialog(requireContext(),
+                getString(R.string.program_stop_confirm, programName),
+                R.string.cancel, null,
+                R.string.program_stop, () -> model.stopProgram(this::error));
     }
 
     @Override

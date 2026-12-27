@@ -76,6 +76,10 @@ public final class TrainingController {
         return execute((previous, now, zone) -> TrainingEngine.checkExercise(previous, exercise, now, zone, log));
     }
 
+    public CompletableFuture<Outcome<TrainingState>> uncheckExercise(ExerciseId exercise) {
+        return execute((previous, now, zone) -> TrainingEngine.uncheckExercise(previous, exercise, now, zone, log));
+    }
+
     public CompletableFuture<Outcome<TrainingState>> finishWorkout() {
         return execute((previous, now, zone) -> TrainingEngine.finishWorkout(previous, now, zone, log));
     }

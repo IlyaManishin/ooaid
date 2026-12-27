@@ -81,9 +81,18 @@ public class TrainingViewModelTest {
         model.checkExercise(exercise.id(), TrainingViewModelTest::fail);
         flush();
         assertTrue(model.home().day().exercises().get(0).checked());
+        assertEquals(1, model.home().checked());
+        model.uncheckExercise(exercise.id(), TrainingViewModelTest::fail);
+        flush();
+        assertFalse(model.home().day().exercises().get(0).checked());
+        assertEquals(0, model.home().checked());
+        model.checkExercise(exercise.id(), TrainingViewModelTest::fail);
+        flush();
+        assertTrue(model.home().day().exercises().get(0).checked());
         model.finishWorkout(() -> {}, TrainingViewModelTest::fail);
         flush();
         assertTrue(model.nextReport().cycle());
+        assertEquals(app.trackfit.domain.model.CycleOutcome.FULL_SUCCESS, model.nextReport().cycleOutcome());
         model.decideCycle(true, () -> {}, TrainingViewModelTest::fail);
         flush();
         assertEquals(TrainingViewModel.Mode.WAITING, model.home().mode());
@@ -185,11 +194,51 @@ public class TrainingViewModelTest {
         assertNotEquals(original.exerciseSignature(), updated.exerciseSignature());
     }
 
+    @Test
+    public void overnightRunningWorkoutStaysOnHomeUntilFinished() {
+        time.now = Instant.parse("2026-11-24T23:30:00Z");
+        model.newProgram();
+        model.renameProgram("Night");
+        int day1 = model.addWork();
+        model.updateDay(day1, "Day 1", "90", null);
+        assertTrue(model.saveExercise("CARDIO", day1, -1, Map.of("NAME", "Run 1", "DURATION_SECONDS", "5")));
+        int day2 = model.addWork();
+        model.updateDay(day2, "Day 2", "30", java.time.LocalTime.of(0, 30));
+        assertTrue(model.saveExercise("CARDIO", day2, -1, Map.of("NAME", "Run 2", "DURATION_SECONDS", "5")));
+        model.saveDay();
+        model.saveProgram(() -> {}, TrainingViewModelTest::fail);
+        flush();
+
+        String programId = model.catalog().get(0).id();
+        model.startProgram(programId, 0, () -> {}, TrainingViewModelTest::fail);
+        flush();
+        model.startWorkout(() -> {}, TrainingViewModelTest::fail);
+        flush();
+
+        time.now = Instant.parse("2026-11-25T00:45:00Z");
+        model.refresh();
+        flush();
+        var during = model.home();
+        assertEquals(TrainingViewModel.Mode.RUNNING, during.mode());
+        assertEquals("Day 1", during.day().name());
+        assertTrue(during.calendar().get(0).active());
+        assertFalse(during.calendar().get(1).active());
+
+        model.finishWorkout(() -> {}, TrainingViewModelTest::fail);
+        flush();
+        var after = model.home();
+        assertEquals(TrainingViewModel.Mode.READY, after.mode());
+        assertEquals("Day 2", after.day().name());
+        assertFalse(after.calendar().get(0).active());
+        assertTrue(after.calendar().get(1).active());
+    }
+
     private static void flush() { Shadows.shadowOf(Looper.getMainLooper()).idle(); }
     private static void fail(String message) { org.junit.Assert.fail(message); }
 
     private static final class FixedTime implements TimeSource {
-        @Override public Instant now() { return Instant.parse("2026-11-24T08:00:00Z"); }
+        Instant now = Instant.parse("2026-11-24T08:00:00Z");
+        @Override public Instant now() { return now; }
         @Override public ZoneId zone() { return ZoneOffset.UTC; }
     }
 

@@ -72,6 +72,21 @@ public class TrainingEngineTest {
         assertEquals(INCOMPLETE, late.logAppends().get(0).result());
         assertEquals(deadline, late.logAppends().get(0).closedAt());
         assertEquals(Session.CloseReason.DEADLINE, late.logAppends().get(0).reason());
+        assertEquals(SESSION_NOT_RUNNING,
+                TrainingEngine.uncheckExercise(late.state(), first, deadline, UTC, NO_LOG).rejection());
+    }
+
+    @Test
+    public void uncheckExerciseUpdatesCountAndResult() {
+        var state = startedWorkout(start(program(work(null, 60), rest()), 0, MORNING, UTC), MORNING);
+        state = checked(checked(state, first, MORNING.plusSeconds(1)), second, MORNING.plusSeconds(2));
+        var unchecked = TrainingEngine.uncheckExercise(state, second, MORNING.plusSeconds(3), UTC, NO_LOG);
+        assertTrue(unchecked.accepted());
+        assertEquals(UNKNOWN_EXERCISE, TrainingEngine.uncheckExercise(unchecked.state(),
+                new ExerciseId(UUID.randomUUID()), MORNING.plusSeconds(3), UTC, NO_LOG).rejection());
+        var finished = TrainingEngine.finishWorkout(unchecked.state(), MORNING.plusSeconds(60), UTC, NO_LOG);
+        assertEquals(INCOMPLETE, finished.logAppends().get(0).result());
+        assertEquals(1, ((Report.Day) finished.state().reports().get(0)).checked());
     }
 
     @Test
@@ -93,13 +108,64 @@ public class TrainingEngineTest {
     }
 
     @Test
-    public void manualStartMayPreemptAutoStartAndDeadlineNeverPassesMidnight() {
+    public void manualStartMayPreemptAutoStartAndContinuesPastMidnightUntilDeadline() {
         var start = time("2026-11-24T23:30:00Z");
+        var deadline = time("2026-11-25T01:00:00Z");
         var state = startedWorkout(start(program(work(LocalTime.of(23, 50), 90), rest()), 0, MORNING, UTC), start);
-        var output = TrainingEngine.reconcile(state, MIDNIGHT, UTC, NO_LOG);
-        assertEquals(Session.CloseReason.MIDNIGHT, output.logAppends().get(0).reason());
-        assertEquals(MIDNIGHT, output.logAppends().get(0).closedAt());
-        assertEquals(start, output.logAppends().get(0).startedAt());
+        var atMidnight = TrainingEngine.reconcile(state, MIDNIGHT, UTC, NO_LOG);
+        assertTrue(atMidnight.logAppends().isEmpty());
+        assertTrue(slots(atMidnight.state()).get(0).work() instanceof WorkState.Running);
+        assertEquals(deadline, ((WorkState.Running) slots(atMidnight.state()).get(0).work()).session().deadlineAt());
+
+        var checkedAfterMidnight = TrainingEngine.checkExercise(atMidnight.state(), first,
+                MIDNIGHT.plusSeconds(600), UTC, NO_LOG);
+        assertTrue(checkedAfterMidnight.accepted());
+
+        var finished = TrainingEngine.reconcile(checkedAfterMidnight.state(), deadline, UTC, NO_LOG);
+        assertEquals(Session.CloseReason.DEADLINE, finished.logAppends().get(0).reason());
+        assertEquals(deadline, finished.logAppends().get(0).closedAt());
+        assertEquals(start, finished.logAppends().get(0).startedAt());
+        assertEquals(INCOMPLETE, finished.logAppends().get(0).result());
+    }
+
+    @Test
+    public void overnightWorkoutBlocksNextDayAutoStartEvenRetroactively() {
+        var start = time("2026-11-24T23:30:00Z");
+        var program = program(work(null, 90), work(LocalTime.of(0, 30), 30));
+        var state = startedWorkout(start(program, 0, MORNING, UTC), start);
+
+        // During overlap: only yesterday runs, today's autostart does not trigger and is disabled.
+        var overlap = TrainingEngine.reconcile(state, time("2026-11-25T00:45:00Z"), UTC, NO_LOG);
+        assertTrue(slots(overlap.state()).get(0).work() instanceof WorkState.Running);
+        assertTrue(slots(overlap.state()).get(1).work() instanceof WorkState.NotStarted);
+        assertFalse(slots(overlap.state()).get(1).work().autoStartEnabled());
+        assertEquals(WORKOUT_ALREADY_STARTED,
+                TrainingEngine.startWorkout(overlap.state(), time("2026-11-25T00:45:00Z"), UTC, NO_LOG).rejection());
+
+        // Manual finish after next day's autostart passed leaves next day NOT_STARTED for manual launch.
+        var finished = TrainingEngine.finishWorkout(overlap.state(), time("2026-11-25T00:45:00Z"), UTC, NO_LOG);
+        assertTrue(finished.accepted());
+        assertTrue(slots(finished.state()).get(0).work() instanceof WorkState.Closed);
+        assertTrue(slots(finished.state()).get(1).work() instanceof WorkState.NotStarted);
+        assertFalse(slots(finished.state()).get(1).work().autoStartEnabled());
+
+        // Delayed reconcile past both deadline (01:00) and next day autostart (00:30) also blocks autostart.
+        var delayed = TrainingEngine.reconcile(state, time("2026-11-25T01:10:00Z"), UTC, NO_LOG);
+        assertTrue(slots(delayed.state()).get(0).work() instanceof WorkState.Closed);
+        assertTrue(slots(delayed.state()).get(1).work() instanceof WorkState.NotStarted);
+        assertFalse(slots(delayed.state()).get(1).work().autoStartEnabled());
+    }
+
+    @Test
+    public void nextDayAutoStartStillFiresIfOvernightWorkoutFinishesEarlier() {
+        var start = time("2026-11-24T23:30:00Z");
+        var program = program(work(null, 90), work(LocalTime.of(0, 30), 30));
+        var state = startedWorkout(start(program, 0, MORNING, UTC), start);
+        var finished = TrainingEngine.finishWorkout(state, time("2026-11-25T00:15:00Z"), UTC, NO_LOG);
+        assertTrue(finished.accepted());
+        assertTrue(slots(finished.state()).get(1).work().autoStartEnabled());
+        var atAutoStart = TrainingEngine.reconcile(finished.state(), time("2026-11-25T00:30:00Z"), UTC, NO_LOG);
+        assertTrue(slots(atAutoStart.state()).get(1).work() instanceof WorkState.Running);
     }
 
     @Test
